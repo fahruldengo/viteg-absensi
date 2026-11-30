@@ -359,3 +359,27 @@ td.act .btn + .btn { margin-left: 4px; }
 .dl-group span { font-size: 12px; font-weight: 700; color: var(--ink-3); padding: 0 10px; text-transform: uppercase; letter-spacing: .05em; }
 .dl-group .btn { border: 0; border-left: 1.5px solid var(--line); border-radius: 0; padding: 8px 12px; }
 .dl-group .btn:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- Absen di luar radius / konfirmasi ---------- */
+.luar-box { margin-top: 12px; background: var(--late-soft); border: 1.5px solid #f1c9a5; border-radius: 12px; padding: 12px; }
+.luar-box b { color: var(--late); font-size: 14px; }
+.luar-box p { margin: 4px 0 10px; font-size: 13px; color: var(--ink-2); }
+.luar-box textarea { min-height: 60px; background: #fff; }
+.verif { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+.verif.v-tunggu { background: var(--warn-soft); color: var(--warn); }
+.verif.v-ok { background: var(--accent-soft); color: var(--accent); }
+.verif.v-tolak { background: var(--bad-soft); color: var(--bad); }
+.konf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.konf-item { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.konf-item .ph { aspect-ratio: 4 / 3; background: #12161f; display: flex; align-items: center; justify-content: center; color: #9aa1ad; font-size: 13px; }
+.konf-item .ph { position: relative; overflow: hidden; min-height: 0; }
+.konf-item .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.konf-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; flex: 1; }
+.konf-body .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.konf-body small { color: var(--ink-3); font-size: 12px; }
+.konf-alasan { background: #f6f5f0; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.konf-actions { display: flex; gap: 8px; padding: 0 16px 16px; }
+.konf-actions .btn { flex: 1; }
+.tab .cnt { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--late); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.stat.konf-link { cursor: pointer; box-shadow: 0 0 0 2px var(--late-soft), var(--shadow); }
+.stat.konf-link:hover { transform: translateY(-1px); }

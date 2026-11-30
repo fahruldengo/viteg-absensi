@@ -62,6 +62,18 @@ Karyawan hanya bisa melihat data & foto miliknya. Sesi berlaku 6 jam; karyawan y
 - Admin mengaktifkan/mengganti/menonaktifkan di **Pengaturan → Panel Pantau**. Mengganti atau menonaktifkan password langsung mengeluarkan semua sesi Panel Pantau.
 - Password Panel Pantau harus berbeda dari password admin.
 
+## Absen di luar radius (konfirmasi admin)
+
+Pengaturan **Absen di luar radius** (Pengaturan → Lokasi Kantor):
+- **Boleh diajukan, wajib dikonfirmasi admin** (default): jika di luar radius atau akurasi GPS di atas batas, karyawan tetap bisa absen dengan **foto lokasi + alasan** (wajib). Status: *menunggu konfirmasi*.
+- **Ditolak**: absen di luar radius langsung ditolak (perilaku lama).
+
+Admin memproses di tab **Konfirmasi** (jumlah tampil di tab & kartu Dashboard): foto, jarak, alamat, peta, dan alasan.
+- **Setujui** → absen sah seperti biasa.
+- **Tolak** (wajib alasan) → *masuk*: status hari itu jadi **Alpa**; *pulang*: jam pulang dihapus, karyawan perlu absen pulang ulang dari kantor.
+- Riwayat keputusan tersimpan di data absensi dan tampil di Detail, Performa Saya, dan file Excel/PDF (kolom Konfirmasi Luar Area).
+- Panel Pantau bisa melihat daftar konfirmasi, tapi tidak bisa menyetujui/menolak.
+
 ## Laporan kerja harian
 
 - Karyawan menulis daftar pekerjaan per hari (status **Selesai / Proses / Kendala**) + catatan/rencana besok.

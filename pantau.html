@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261117d">
+  <link rel="stylesheet" href="style.css?v=20261130a">
 </head>
 <body data-mode="pantau">
 
@@ -40,6 +40,7 @@
     </header>
     <nav class="tabs">
       <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="konfirmasi">Konfirmasi<span class="cnt hidden" id="kfCnt"></span></button>
       <button class="tab" data-tab="absensi">Data Absensi</button>
       <button class="tab" data-tab="laporan">Laporan Kerja</button>
     </nav>
@@ -64,6 +65,15 @@
             </table>
           </div>
         </div>
+      </section>
+
+      <!-- KONFIRMASI -->
+      <section id="tab-konfirmasi" class="tab-pane hidden">
+        <div class="sec-head">
+          <div><h2>Konfirmasi Absen</h2><p id="kfInfo">Absen di luar area kantor yang menunggu persetujuan.</p></div>
+          <div class="toolbar"><button class="btn btn-ghost btn-sm" id="kfRefresh">Muat ulang</button></div>
+        </div>
+        <div id="kfBody"><div class="empty">Memuat…</div></div>
       </section>
 
       <!-- ABSENSI -->
@@ -127,9 +137,9 @@
   <div id="modalWrap" class="overlay hidden"><div class="modal" id="modal"></div></div>
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261117d"></script>
-  <script src="api.js?v=20261117d"></script>
-  <script src="export.js?v=20261117d"></script>
-  <script src="admin.js?v=20261117d"></script>
+  <script src="config.js?v=20261130a"></script>
+  <script src="api.js?v=20261130a"></script>
+  <script src="export.js?v=20261130a"></script>
+  <script src="admin.js?v=20261130a"></script>
 </body>
 </html>

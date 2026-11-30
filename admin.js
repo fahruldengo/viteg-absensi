@@ -42,6 +42,7 @@
     await loadKaryawan(true);
     if (!S.token) return; // sesi habis → sudah kembali ke login
     switchTab(S.tab);
+    if (S.tab !== 'dashboard') adm('menunggu').then(l => setKfCnt(l.length)).catch(() => {});
   }
 
   $('loginForm').addEventListener('submit', async e => {
@@ -82,6 +83,7 @@
     if (tab === 'absensi' && !S.absensiLoaded) loadAbsensi();
     if (tab === 'karyawan') renderKaryawan();
     if (tab === 'laporan' && !S.laporanLoaded) loadLaporan();
+    if (tab === 'konfirmasi') loadKonfirmasi();
     if (tab === 'pengaturan') loadSettings();
   }
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -107,7 +109,9 @@
         ['Izin / Sakit / Cuti', c.tidak, pct(c.tidak), 's-info'],
         ['Alpa', c.alpa, pct(c.alpa), 's-bad'],
         ['Belum absen', c.belum, pct(c.belum), 's-none']
-      ].map(([l, v, s, cls]) => `<div class="stat ${cls}"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join('');
+      ].concat(c.menunggu ? [['Menunggu konfirmasi', c.menunggu, 'absen di luar area · klik untuk proses', 's-late konf-link']] : [])
+        .map(([l, v, s, cls]) => `<div class="stat ${cls}"><span>${l}</span><b>${v}</b><small>${s}</small></div>`).join('');
+      setKfCnt(c.menunggu);
 
       if (!d.list.length) {
         $('dBody').innerHTML = '<tr><td colspan="7" class="empty">Belum ada karyawan aktif. Tambahkan di tab Karyawan.</td></tr>';
@@ -120,7 +124,7 @@
           <td class="num">${r ? U.hm(r.jamMasuk) : '—'}${r && r.telat ? `<span class="sub" style="color:var(--late)">+${U.menit(r.telat)}</span>` : ''}</td>
           <td class="num">${r ? U.hm(r.jamPulang) : '—'}</td>
           <td class="num">${r ? U.durasi(r.jamMasuk, r.jamPulang) : '—'}</td>
-          <td>${U.badge(r && r.status)}</td>
+          <td>${U.badge(r && r.status)}${U.verif(r)}</td>
           <td>${r && r.ket ? U.esc(r.ket) : '<span class="muted">—</span>'}</td>
           <td class="act">${r
             ? `<button class="btn btn-ghost btn-sm" data-detail="${U.esc(r.id)}">Detail</button>${PANTAU ? '' : `<button class="btn btn-ghost btn-sm" data-edit="${U.esc(r.id)}">Edit</button>`}`
@@ -189,7 +193,7 @@
           <td class="num">${U.hm(r.jamMasuk)}${r.telat ? `<span class="sub" style="color:var(--late)">+${U.menit(r.telat)}</span>` : ''}</td>
           <td class="num">${U.hm(r.jamPulang)}</td>
           <td class="num">${U.durasi(r.jamMasuk, r.jamPulang)}</td>
-          <td>${U.badge(r.status)}</td>
+          <td>${U.badge(r.status)}${U.verif(r)}</td>
           <td>${loc || '<span class="muted">—</span>'}${r.jarak ? `<span class="sub">${U.esc(r.jarak)} m</span>` : ''}</td>
           <td>${r.ket ? U.esc(r.ket) : '<span class="muted">—</span>'}</td>
           <td class="act"><button class="btn btn-ghost btn-sm" data-detail="${U.esc(r.id)}">Detail</button>${PANTAU ? '' : `<button class="btn btn-ghost btn-sm" data-edit="${U.esc(r.id)}">Edit</button><button class="btn btn-danger btn-sm" data-del="${U.esc(r.id)}">Hapus</button>`}</td>
@@ -322,14 +326,21 @@
       </div></div>`;
   }
 
+  function infoLuar(v, alasan) {
+    if (!v) return '';
+    const cls = { Menunggu: 'v-tunggu', Disetujui: 'v-ok', Ditolak: 'v-tolak' }[v] || '';
+    return `<br><span class="verif ${cls}" style="margin:4px 0 0">Luar area · ${U.esc(v.toLowerCase())}</span>${alasan ? `<br><i>Alasan: ${U.esc(alasan)}</i>` : ''}`;
+  }
+
   function openDetail(r) {
     openModal(`
       <h3>${U.esc(r.nama)}</h3>
       <p class="muted" style="margin:0;font-size:13px">${U.esc(r.karyawanId)} · ${U.fmtTgl(r.tanggal)} · ${U.badge(r.status)}</p>
       <div class="foto-grid">
-        ${fotoBox('Masuk', r.jamMasuk, r.fotoMasuk, r.lokasiMasuk, r.alamatMasuk, r.jarak ? `<br>${U.esc(r.jarak)} m dari kantor` : '')}
-        ${fotoBox('Pulang', r.jamPulang, r.fotoPulang, r.lokasiPulang, r.alamatPulang)}
+        ${fotoBox('Masuk', r.jamMasuk, r.fotoMasuk, r.lokasiMasuk, r.alamatMasuk, (r.jarak ? `<br>${U.esc(r.jarak)} m dari kantor` : '') + infoLuar(r.verifMasuk, r.alasanMasuk))}
+        ${fotoBox('Pulang', r.jamPulang, r.fotoPulang, r.lokasiPulang, r.alamatPulang, (r.jarakPulang ? `<br>${U.esc(r.jarakPulang)} m dari kantor` : '') + infoLuar(r.verifPulang, r.alasanPulang))}
       </div>
+      ${r.verifCatatan ? `<div class="lap-note" style="margin-top:12px"><b>Riwayat konfirmasi:</b> ${U.esc(r.verifCatatan)}${r.verifOleh ? ` <span class="muted">(${U.esc(r.verifOleh)})</span>` : ''}</div>` : ''}
       <div class="lap-section"><div class="lbl">Laporan kerja</div><div id="dLap"><span class="spinner"></span></div></div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-close>Tutup</button></div>`);
     $('modal').classList.add('wide');
@@ -414,6 +425,106 @@
   }
 
 
+
+  /* ================= KONFIRMASI ABSEN LUAR AREA ================= */
+  function setKfCnt(n) {
+    const el = $('kfCnt');
+    el.textContent = n || '';
+    el.classList.toggle('hidden', !n);
+  }
+  $('kfRefresh').addEventListener('click', loadKonfirmasi);
+  $('dStats').addEventListener('click', e => { if (e.target.closest('.konf-link')) switchTab('konfirmasi'); });
+
+  async function loadKonfirmasi() {
+    $('kfBody').innerHTML = '<div class="loading-row"><span class="spinner"></span></div>';
+    try {
+      const list = S.konf = await adm('menunggu');
+      const items = [];
+      list.forEach(r => {
+        if (r.verifMasuk === 'Menunggu') items.push({ r, bagian: 'masuk', jam: r.jamMasuk, foto: r.fotoMasuk, lok: r.lokasiMasuk, alamat: r.alamatMasuk, jarak: r.jarak, alasan: r.alasanMasuk });
+        if (r.verifPulang === 'Menunggu') items.push({ r, bagian: 'pulang', jam: r.jamPulang, foto: r.fotoPulang, lok: r.lokasiPulang, alamat: r.alamatPulang, jarak: r.jarakPulang, alasan: r.alasanPulang });
+      });
+      setKfCnt(list.length);
+      $('kfInfo').textContent = items.length
+        ? `${items.length} absen di luar area kantor menunggu ${PANTAU ? 'konfirmasi admin' : 'persetujuan Anda'}.`
+        : 'Tidak ada absen yang menunggu konfirmasi.';
+      if (!items.length) { $('kfBody').innerHTML = '<div class="card empty">Semua absen sudah dikonfirmasi.</div>'; return; }
+      $('kfBody').innerHTML = `<div class="konf-list">${items.map((x, i) => `
+        <article class="card konf-item">
+          <div class="ph" ${x.foto ? `data-kf="${U.esc(x.foto)}"` : ''}>${x.foto ? '<span class="spinner"></span>' : 'Tidak ada foto'}</div>
+          <div class="konf-body">
+            <div class="row"><b>${U.esc(x.r.nama)}</b><small>${U.esc(x.r.karyawanId)}</small></div>
+            <div class="row"><span>${x.bagian === 'masuk' ? 'Absen masuk' : 'Absen pulang'} · <b>${U.hm(x.jam)}</b></span><small>${U.fmtTgl(x.r.tanggal)}</small></div>
+            <div style="color:var(--late);font-weight:700">${x.jarak ? Number(x.jarak).toLocaleString('id-ID') + ' m dari kantor' : 'Jarak tidak diketahui'}</div>
+            ${x.alamat ? `<small>${U.esc(x.alamat)}</small>` : ''}
+            ${x.lok ? `<div>${mapLink(x.lok, 'Buka peta')}</div>` : ''}
+            <div class="konf-alasan"><b>Alasan:</b> ${U.esc(x.alasan || '—')}</div>
+          </div>
+          ${PANTAU ? '' : `<div class="konf-actions">
+            <button class="btn btn-danger btn-sm" data-tolak="${i}">Tolak</button>
+            <button class="btn btn-primary btn-sm" data-setuju="${i}">Setujui</button>
+          </div>`}
+        </article>`).join('')}</div>`;
+      S.konfItems = items;
+      $('kfBody').querySelectorAll('[data-kf]').forEach(async el => {
+        const id = el.dataset.kf;
+        try {
+          if (!fotoCache.has(id)) fotoCache.set(id, await adm('foto', { id }));
+          el.innerHTML = `<img src="${fotoCache.get(id).data}" alt="Foto absen">`;
+        } catch (e) { el.textContent = e.message; }
+      });
+    } catch (e) {
+      $('kfBody').innerHTML = `<div class="empty">${U.esc(e.message)}</div>`;
+    }
+  }
+
+  async function putuskan(x, keputusan, catatan, btn) {
+    btn && (btn.disabled = true);
+    try {
+      await adm('verifikasi', { id: x.r.id, bagian: x.bagian, keputusan, catatan });
+      const nama = x.r.nama.split(' ')[0];
+      U.toast(keputusan === 'Disetujui' ? `Absen ${x.bagian} ${nama} disetujui`
+        : x.bagian === 'masuk' ? `Absen masuk ${nama} ditolak · status menjadi Alpa` : `Absen pulang ${nama} ditolak · karyawan perlu absen pulang ulang`, 'ok');
+      S.absensiLoaded = false;
+      loadKonfirmasi();
+    } catch (e) {
+      U.toast(e.message, 'err');
+      btn && (btn.disabled = false);
+    }
+  }
+
+  $('kfBody').addEventListener('click', e => {
+    const img = e.target.closest('.konf-item .ph img');
+    if (img) {
+      const z = document.createElement('div'); z.className = 'zoom';
+      z.innerHTML = `<img src="${img.src}" alt="">`; z.onclick = () => z.remove();
+      return document.body.appendChild(z);
+    }
+    const b = e.target.closest('button');
+    if (!b || PANTAU) return;
+    const x = S.konfItems && S.konfItems[b.dataset.setuju ?? b.dataset.tolak];
+    if (!x) return;
+    if (b.dataset.setuju !== undefined) {
+      if (confirm(`Setujui absen ${x.bagian} ${x.r.nama} pukul ${U.hm(x.jam)} di luar area kantor?`)) putuskan(x, 'Disetujui', '', b);
+      return;
+    }
+    openModal(`
+      <h3>Tolak absen ${x.bagian}</h3>
+      <p class="muted" style="margin:0;font-size:13px">${U.esc(x.r.nama)} · ${U.fmtTgl(x.r.tanggal)} · ${U.hm(x.jam)}</p>
+      <p style="font-size:13px;margin:10px 0 0">${x.bagian === 'masuk' ? 'Kehadiran hari itu akan dicatat sebagai <b>Alpa</b>.' : 'Jam pulang akan dihapus sehingga karyawan perlu absen pulang ulang dari kantor.'}</p>
+      <form id="fTolak">
+        <label class="lbl">Alasan penolakan</label>
+        <textarea name="catatan" class="inp" maxlength="300" required placeholder="mis. tidak ada penugasan ke lokasi tersebut"></textarea>
+        <div class="form-actions"><button type="button" class="btn btn-ghost" data-close>Batal</button><button type="submit" class="btn btn-danger">Tolak absen</button></div>
+      </form>`);
+    $('fTolak').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const c = $('fTolak').catatan.value.trim();
+      if (!c) return U.toast('Tulis alasan penolakan', 'err');
+      closeModal();
+      putuskan(x, 'Ditolak', c, b);
+    });
+  });
 
   /* ================= DOWNLOAD EXCEL / PDF ================= */
   async function unduh(e, jenis, format) {
@@ -556,6 +667,7 @@
       $('s_acc').value = s.akurasi_maks;
       $('s_lap').value = s.wajib_laporan === 'ya' ? 'ya' : 'tidak';
       $('s_laphari').value = s.laporan_edit_hari;
+      $('s_luar').value = s.luar_radius === 'tolak' ? 'tolak' : 'konfirmasi';
       $('s_pw').value = $('s_pw2').value = '';
       renderPantauStatus(s);
     } catch (e) { U.toast(e.message, 'err'); }
@@ -602,6 +714,7 @@
         kantor_lat: $('s_lat').value.trim(), kantor_lng: $('s_lng').value.trim(),
         wajib_foto: $('s_foto').value, akurasi_maks: $('s_acc').value,
         wajib_laporan: $('s_lap').value, laporan_edit_hari: $('s_laphari').value,
+        luar_radius: $('s_luar').value,
         password_baru: pw,
         pantau_password_baru: pnon ? '' : ppw,
         pantau_nonaktif: pnon ? 'ya' : ''

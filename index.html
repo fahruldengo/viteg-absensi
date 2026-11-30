@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261117d">
+  <link rel="stylesheet" href="style.css?v=20261130a">
 </head>
 <body>
   <main class="absen-wrap">
@@ -72,6 +72,12 @@
 
       <div class="loc wait" id="loc"><span class="loc-dot"></span><span id="locText">Mendeteksi lokasi…</span></div>
 
+      <div id="luarBox" class="luar-box hidden">
+        <b>Anda di luar area kantor</b>
+        <p id="luarText">Absen tetap bisa diajukan, tetapi harus dikonfirmasi admin. Foto lokasi dan alasan wajib diisi.</p>
+        <textarea id="alasan" class="inp" maxlength="300" rows="2" placeholder="Alasan, mis. kunjungan ke outlet Limba / rapat di kantor mitra"></textarea>
+      </div>
+
       <label class="lbl" for="pin">PIN</label>
       <input id="pin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
 
@@ -96,8 +102,8 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261117d"></script>
-  <script src="api.js?v=20261117d"></script>
-  <script src="absen.js?v=20261117d"></script>
+  <script src="config.js?v=20261130a"></script>
+  <script src="api.js?v=20261130a"></script>
+  <script src="absen.js?v=20261130a"></script>
 </body>
 </html>

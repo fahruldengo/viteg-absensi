@@ -84,6 +84,14 @@ const U = {
     const cls = { 'Hadir': 'b-ok', 'Terlambat': 'b-late', 'Dinas Luar': 'b-info', 'Izin': 'b-info', 'Sakit': 'b-warn', 'Cuti': 'b-info', 'Alpa': 'b-bad' }[status] || 'b-none';
     return `<span class="badge ${cls}">${U.esc(status)}</span>`;
   },
+  // Badge status konfirmasi absen di luar area kantor
+  verif(r) {
+    if (!r) return '';
+    const lbl = { Menunggu: ['v-tunggu', 'menunggu konfirmasi'], Disetujui: ['v-ok', 'luar area · disetujui'], Ditolak: ['v-tolak', 'ditolak'] };
+    return [['Masuk', r.verifMasuk], ['Pulang', r.verifPulang]]
+      .filter(([, v]) => lbl[v])
+      .map(([b, v]) => `<span class="verif ${lbl[v][0]}" title="${U.esc(b)} di luar area kantor">${b} ${lbl[v][1]}</span>`).join('');
+  },
   store: {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },

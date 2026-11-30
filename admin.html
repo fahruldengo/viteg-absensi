@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261117d">
+  <link rel="stylesheet" href="style.css?v=20261130a">
 </head>
 <body>
 
@@ -40,6 +40,7 @@
     </header>
     <nav class="tabs">
       <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="konfirmasi">Konfirmasi<span class="cnt hidden" id="kfCnt"></span></button>
       <button class="tab" data-tab="absensi">Data Absensi</button>
       <button class="tab" data-tab="laporan">Laporan Kerja</button>
       <button class="tab" data-tab="karyawan">Karyawan</button>
@@ -66,6 +67,15 @@
             </table>
           </div>
         </div>
+      </section>
+
+      <!-- KONFIRMASI -->
+      <section id="tab-konfirmasi" class="tab-pane hidden">
+        <div class="sec-head">
+          <div><h2>Konfirmasi Absen</h2><p id="kfInfo">Absen di luar area kantor yang menunggu persetujuan.</p></div>
+          <div class="toolbar"><button class="btn btn-ghost btn-sm" id="kfRefresh">Muat ulang</button></div>
+        </div>
+        <div id="kfBody"><div class="empty">Memuat…</div></div>
       </section>
 
       <!-- ABSENSI -->
@@ -163,6 +173,9 @@
             <div><label class="lbl" for="s_lat">Latitude</label><input id="s_lat" class="inp" placeholder="0.5435"></div>
             <div><label class="lbl" for="s_lng">Longitude</label><input id="s_lng" class="inp" placeholder="123.0568"></div>
             <div class="full"><button type="button" class="btn btn-ghost btn-sm" id="sMyLoc" style="margin-top:10px">Gunakan lokasi saya sekarang</button></div>
+            <div class="full"><label class="lbl" for="s_luar">Absen di luar radius</label>
+              <select id="s_luar" class="inp"><option value="konfirmasi">Boleh diajukan, wajib dikonfirmasi admin</option><option value="tolak">Ditolak</option></select>
+              <div class="hint">Jika boleh diajukan: karyawan wajib foto lokasi + menulis alasan, lalu admin menyetujui/menolak di menu Konfirmasi.</div></div>
             <div class="full"><label class="lbl" for="s_rad">Radius absen (meter)</label><input id="s_rad" type="number" min="0" class="inp" required>
               <div class="hint">0 = absen bisa dari mana saja (lokasi tetap dicatat bila diizinkan). Disarankan 100–200 m.</div></div>
           </div>
@@ -208,9 +221,9 @@
   <div id="modalWrap" class="overlay hidden"><div class="modal" id="modal"></div></div>
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261117d"></script>
-  <script src="api.js?v=20261117d"></script>
-  <script src="export.js?v=20261117d"></script>
-  <script src="admin.js?v=20261117d"></script>
+  <script src="config.js?v=20261130a"></script>
+  <script src="api.js?v=20261130a"></script>
+  <script src="export.js?v=20261130a"></script>
+  <script src="admin.js?v=20261130a"></script>
 </body>
 </html>

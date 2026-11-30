@@ -121,7 +121,9 @@
     const r = S.rec;
     $('stMasuk').textContent = r && r.jamMasuk ? U.hm(r.jamMasuk) : '—';
     $('stPulang').textContent = r && r.jamPulang ? U.hm(r.jamPulang) : '—';
-    $('stStatus').textContent = r ? r.status : 'Belum';
+    const tunggu = r && (r.verifMasuk === 'Menunggu' || r.verifPulang === 'Menunggu');
+    const tolak = r && r.verifPulang === 'Ditolak' && !r.jamPulang;
+    $('stStatus').textContent = r ? r.status + (tunggu ? ' · menunggu konfirmasi' : tolak ? ' · pulang ditolak, absen ulang' : '') : 'Belum';
     renderLaporan();
     setButtons(true);
   }
@@ -161,6 +163,15 @@
       else if (i.radius_meter > 0 && i.akurasi_maks > 0 && S.pos.acc > i.akurasi_maks) { cls = 'bad'; txt += ' — sinyal GPS lemah'; }
     }
     setLoc(cls, txt);
+    tampilLuar(cls === 'bad');
+  }
+
+  // Di luar radius + mode konfirmasi → kolom alasan muncul (foto & alasan wajib)
+  function tampilLuar(luar, pesan) {
+    const bisa = S.info && S.info.radius_meter > 0 && S.info.luar_radius !== 'tolak';
+    S.luar = !!(luar && bisa);
+    $('luarBox').classList.toggle('hidden', !S.luar);
+    if (pesan) $('luarText').textContent = pesan;
   }
 
   function setLoc(cls, txt) {
@@ -186,6 +197,8 @@
     if (!id) return U.toast('Pilih nama Anda terlebih dahulu', 'err');
     if (S.info && S.info.wajib_foto && !S.foto) return U.toast('Ambil foto lokasi terlebih dahulu', 'err');
     if (S.foto && Date.now() - S.foto.at > FOTO_MAKS_UMUR) { resetFoto(); return U.toast('Foto sudah lebih dari 3 menit. Silakan ambil ulang.', 'err'); }
+    if (S.luar && !S.foto) return U.toast('Di luar area kantor: ambil foto lokasi terlebih dahulu', 'err');
+    if (S.luar && $('alasan').value.trim().length < 5) { $('alasan').focus(); return U.toast('Tulis alasan absen di luar area kantor', 'err'); }
     if (!/^\d{4,6}$/.test(pin)) { $('pin').focus(); return U.toast('Masukkan PIN 4–6 digit', 'err'); }
 
     const laporan = tipe === 'pulang' && lapEd ? lapEd.get() : [];
@@ -209,8 +222,10 @@
         id, pin, tipe,
         lat: pos ? pos.lat : '', lng: pos ? pos.lng : '', acc: pos ? pos.acc : '',
         foto: S.foto ? S.foto.data : '',
+        alasan: $('alasan').value.trim(),
         laporan
       });
+      $('alasan').value = '';
       if (lapEd) lapEd.set([]);
       $('pin').value = '';
       resetFoto();
@@ -218,7 +233,14 @@
       S.rec = await API.call('status', { id });
       renderStatus();
     } catch (e) {
-      showError(e.message);
+      if (e.message.indexOf('LUAR_RADIUS:') === 0) {
+        const pesan = e.message.replace('LUAR_RADIUS:', '').trim();
+        S.info.luar_radius = 'konfirmasi';
+        tampilLuar(true, pesan);
+        $('luarBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!S.foto) U.toast('Ambil foto lokasi lalu tulis alasan, kemudian absen lagi', 'err');
+        else { $('alasan').focus(); U.toast('Tulis alasan, kemudian absen lagi', 'err'); }
+      } else showError(e.message);
     } finally {
       S.busy = false;
       btn.textContent = label;
@@ -236,6 +258,11 @@
     if (late) desc += ` · terlambat ${U.menit(r.telat)}`;
     if (r.tipe === 'pulang') desc += ` · durasi kerja ${U.menit(r.durasi)}${r.awal ? ' (pulang lebih awal)' : ''}`;
     if (r.tipe === 'pulang' && r.laporan) desc += ` · ${r.laporan} pekerjaan dilaporkan`;
+    if (r.menunggu) {
+      $('rIcon').className = 'result-icon late';
+      $('rIcon').textContent = '⏳';
+      desc += ` · di luar area kantor (${Number(r.jarak).toLocaleString('id-ID')} m), menunggu konfirmasi admin`;
+    }
     $('rDesc').textContent = desc;
     openResult();
   }

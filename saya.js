@@ -267,7 +267,7 @@
       return `<button class="riw-item card" data-id="${U.esc(r.id)}">
         <div class="riw-date"><b>${+r.tanggal.slice(8)}</b><span>${U.fmtTgl(r.tanggal).split(',')[0]}</span></div>
         <div class="riw-main">
-          <div>${U.badge(r.status)}${r.telat ? ` <span class="riw-late">+${U.menit(r.telat)}</span>` : ''}</div>
+          <div>${U.badge(r.status)}${r.telat ? ` <span class="riw-late">+${U.menit(r.telat)}</span>` : ''}${U.verif(r)}</div>
           <div class="riw-time">${r.jamMasuk ? `${U.hm(r.jamMasuk)} – ${U.hm(r.jamPulang)}` : (r.ket ? U.esc(r.ket) : '—')}</div>
         </div>
         <div class="riw-side">${r.jamMasuk ? U.durasi(r.jamMasuk, r.jamPulang) : ''}${lap ? `<small>${lap.items.length} pekerjaan</small>` : ''}${nFoto ? `<small>${nFoto} foto</small>` : ''}</div>
@@ -279,9 +279,10 @@
   function openDetail(id) {
     const r = S.data && S.data.riwayat.find(x => x.id === id);
     if (!r) return;
-    const box = (label, jam, foto, alamat, lok) => `<div class="foto-box">
+    const luar = (v, alasan) => v ? `<br><span class="verif ${{ Menunggu: 'v-tunggu', Disetujui: 'v-ok', Ditolak: 'v-tolak' }[v] || ''}" style="margin:4px 0 0">Luar area · ${U.esc(v.toLowerCase())}</span>${alasan ? `<br><i>Alasan: ${U.esc(alasan)}</i>` : ''}` : '';
+    const box = (label, jam, foto, alamat, lok, extra) => `<div class="foto-box">
       <div class="ph${foto ? '' : ' none'}" ${foto ? `data-foto="${U.esc(foto)}"` : ''}>${foto ? '<span class="spinner"></span>' : 'Tidak ada foto'}</div>
-      <div class="meta"><b>${label} · ${U.hm(jam)}</b>${alamat ? U.esc(alamat) : (lok ? U.esc(lok) : '<span class="muted">Lokasi tidak tercatat</span>')}</div>
+      <div class="meta"><b>${label} · ${U.hm(jam)}</b>${alamat ? U.esc(alamat) : (lok ? U.esc(lok) : '<span class="muted">Lokasi tidak tercatat</span>')}${extra || ''}</div>
     </div>`;
     openModal(`
       <h3>${U.fmtTgl(r.tanggal)}</h3>
@@ -289,9 +290,10 @@
       ${r.ket ? `<p style="margin:10px 0 0;font-size:14px">${U.esc(r.ket)}</p>` : ''}
       <div class="lap-section"><div class="lbl">Laporan kerja</div>${Lap.view(S.data.laporan && S.data.laporan[r.tanggal])}</div>
       ${STATUS_HADIR.includes(r.status) ? `<div class="foto-grid">
-        ${box('Masuk', r.jamMasuk, r.fotoMasuk, r.alamatMasuk, r.lokasiMasuk)}
-        ${box('Pulang', r.jamPulang, r.fotoPulang, r.alamatPulang, r.lokasiPulang)}
+        ${box('Masuk', r.jamMasuk, r.fotoMasuk, r.alamatMasuk, r.lokasiMasuk, luar(r.verifMasuk, r.alasanMasuk))}
+        ${box('Pulang', r.jamPulang, r.fotoPulang, r.alamatPulang, r.lokasiPulang, luar(r.verifPulang, r.alasanPulang))}
       </div>` : ''}
+      ${r.verifCatatan ? `<div class="lap-note" style="margin-top:12px"><b>Konfirmasi admin:</b> ${U.esc(r.verifCatatan)}</div>` : ''}
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-close>Tutup</button></div>`, true);
     $('modal').querySelectorAll('[data-foto]').forEach(async el => {
       const fid = el.dataset.foto;

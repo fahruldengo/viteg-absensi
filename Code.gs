@@ -25,7 +25,8 @@ const HEAD = {
   Karyawan:   ['ID', 'Nama', 'Jabatan', 'Divisi', 'PIN_Hash', 'Status', 'Dibuat'],
   Absensi:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'JamMasuk', 'JamPulang', 'Status',
                'TelatMenit', 'LokasiMasuk', 'LokasiPulang', 'JarakMasuk', 'Keterangan', 'Diubah',
-               'FotoMasuk', 'FotoPulang', 'AlamatMasuk', 'AlamatPulang'],
+               'FotoMasuk', 'FotoPulang', 'AlamatMasuk', 'AlamatPulang',
+               'JarakPulang', 'AlasanMasuk', 'AlasanPulang', 'VerifMasuk', 'VerifPulang', 'VerifCatatan', 'VerifOleh'],
   Pengaturan: ['Key', 'Value'],
   Laporan:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'Item', 'Catatan', 'Dibuat', 'Diubah']
 };
@@ -41,7 +42,8 @@ const DEF = {
   wajib_foto: 'ya',    // ya | tidak
   akurasi_maks: '100', // meter; 0 = tidak dicek
   wajib_laporan: 'tidak',   // ya = laporan kerja wajib saat absen pulang
-  laporan_edit_hari: '3'    // karyawan bisa isi/ubah laporan hari ini + 2 hari sebelumnya
+  laporan_edit_hari: '3',   // karyawan bisa isi/ubah laporan hari ini + 2 hari sebelumnya
+  luar_radius: 'konfirmasi' // konfirmasi = boleh absen di luar radius dgn alasan, menunggu persetujuan admin; tolak = ditolak
 };
 
 const LAPORAN_STATUS = ['Selesai', 'Proses', 'Kendala'];
@@ -102,6 +104,8 @@ const ADMIN = {
   deleteAbsensi: deleteAbsensi_,
   foto: foto_,
   laporan: listLaporan_,
+  menunggu: menunggu_,
+  verifikasi: verifikasi_,
   settings: getSettings_,
   saveSettings: saveSettings_
 };
@@ -153,6 +157,7 @@ function info_() {
     wajib_foto: st.wajib_foto === 'ya',
     akurasi_maks: Number(st.akurasi_maks) || 0,
     wajib_laporan: st.wajib_laporan === 'ya',
+    luar_radius: st.luar_radius === 'tolak' ? 'tolak' : 'konfirmasi',
     server_ms: Date.now(),
     tanggal: today_(),
     karyawan: rows_(SH.K)
@@ -166,10 +171,13 @@ function status_(p) {
   const tgl = today_();
   const rec = rows_(SH.A).find(r => r.Tanggal === tgl && r.KaryawanID === p.id);
   if (!rec) return null;
-  const out = pubAbs_(rec);
   const lap = getLaporan_(tgl, p.id);
-  out.laporanCount = lap ? lap.items.length : 0; // isi laporan tidak dibuka di halaman publik
-  return out;
+  // Halaman absen bersifat publik: hanya kirim yang dibutuhkan (tanpa alamat, koordinat, foto, alasan)
+  return {
+    jamMasuk: rec.JamMasuk, jamPulang: rec.JamPulang, status: rec.Status,
+    verifMasuk: rec.VerifMasuk || '', verifPulang: rec.VerifPulang || '',
+    laporanCount: lap ? lap.items.length : 0
+  };
 }
 
 function absen_(p) {
@@ -200,19 +208,24 @@ function absen_(p) {
     if (hasLoc && st.kantor_lat && st.kantor_lng) {
       jarak = Math.round(dist_(lat, lng, Number(st.kantor_lat), Number(st.kantor_lng)));
     }
+    // Di luar radius / GPS tidak akurat → ditolak, atau diajukan dgn alasan untuk dikonfirmasi admin
+    let luar = '';
+    const alasan = String(p.alasan || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (rad > 0 && st.kantor_lat && st.kantor_lng) {
       if (!hasLoc) throw new Error('Lokasi wajib diaktifkan untuk absen');
-      if (accMax > 0 && isFinite(acc) && acc > accMax) {
-        throw new Error('Akurasi GPS terlalu rendah (±' + Math.round(acc) + ' m, maks ' + accMax + ' m). Pindah ke area terbuka lalu coba lagi.');
-      }
-      if (jarak > rad) {
-        throw new Error('Anda berada di luar area kantor (' + jarak + ' m, maksimal ' + rad + ' m)');
-      }
+      if (jarak > rad) luar = 'Anda berada di luar area kantor (' + jarak + ' m, maksimal ' + rad + ' m)';
+      else if (accMax > 0 && isFinite(acc) && acc > accMax) luar = 'Akurasi GPS terlalu rendah (±' + Math.round(acc) + ' m, maks ' + accMax + ' m)';
+    }
+    if (luar) {
+      if (st.luar_radius === 'tolak') throw new Error(luar + '. Pindah ke area kantor / area terbuka lalu coba lagi.');
+      if (alasan.length < 5) throw new Error('LUAR_RADIUS: ' + luar + '. Tulis alasan agar absen dapat dikonfirmasi admin.');
+      if (!foto) throw new Error('LUAR_RADIUS: Foto lokasi wajib untuk absen di luar area kantor.');
     }
     const lok = hasLoc ? lat.toFixed(6) + ',' + lng.toFixed(6) : '';
     const rec = rows_(SH.A).find(r => r.Tanggal === tgl && r.KaryawanID === k.ID);
 
     if (p.tipe === 'masuk') {
+      if (rec && rec.VerifMasuk === 'Ditolak') throw new Error('Absen masuk Anda hari ini ditolak admin' + (rec.VerifCatatan ? ' (' + rec.VerifCatatan + ')' : '') + '. Hari ini tercatat ' + rec.Status + '. Hubungi admin.');
       if (rec && rec.JamMasuk) throw new Error('Anda sudah absen masuk hari ini pukul ' + rec.JamMasuk.slice(0, 5));
       if (rec && !STATUS_HADIR.includes(rec.Status)) throw new Error('Hari ini Anda tercatat ' + rec.Status + '. Hubungi admin.');
       const fotoId = foto ? simpanFoto_(foto, tgl, k, 'masuk', jam) : '';
@@ -228,10 +241,12 @@ function absen_(p) {
         Keterangan: rec ? rec.Keterangan : '',
         Diubah: stamp_(),
         FotoMasuk: fotoId, FotoPulang: '',
-        AlamatMasuk: hasLoc ? alamat_(lat, lng) : '', AlamatPulang: ''
+        AlamatMasuk: hasLoc ? alamat_(lat, lng) : '', AlamatPulang: '',
+        JarakPulang: '', AlasanMasuk: luar ? alasan : '', AlasanPulang: '',
+        VerifMasuk: luar ? 'Menunggu' : '', VerifPulang: '', VerifCatatan: '', VerifOleh: ''
       };
       writeObj_(SH.A, obj, rec ? rec._row : null);
-      return { tipe: 'masuk', nama: k.Nama, jam: jam, status: obj.Status, telat: Number(obj.TelatMenit) };
+      return { tipe: 'masuk', nama: k.Nama, jam: jam, status: obj.Status, telat: Number(obj.TelatMenit), menunggu: !!luar, jarak: jarak };
     }
 
     // pulang
@@ -246,6 +261,9 @@ function absen_(p) {
     rec.LokasiPulang = lok;
     rec.FotoPulang = foto ? simpanFoto_(foto, tgl, k, 'pulang', jam) : '';
     rec.AlamatPulang = hasLoc ? alamat_(lat, lng) : '';
+    rec.JarakPulang = String(jarak);
+    rec.AlasanPulang = luar ? alasan : '';
+    rec.VerifPulang = luar ? 'Menunggu' : '';
     rec.Diubah = stamp_();
     writeObj_(SH.A, rec, rec._row);
     if (itemBaru.length) {
@@ -256,7 +274,8 @@ function absen_(p) {
       tipe: 'pulang', nama: k.Nama, jam: jam, status: rec.Status,
       awal: toMin_(jam) < toMin_(st.jam_pulang),
       durasi: toMin_(jam) - toMin_(rec.JamMasuk),
-      laporan: itemBaru.length
+      laporan: itemBaru.length,
+      menunggu: !!luar, jarak: jarak
     };
   });
 }
@@ -270,7 +289,7 @@ function login_(p) {
 }
 
 // Panel Pantau: hanya lihat kehadiran & laporan kerja
-const PANTAU_BOLEH = ['logout', 'dashboard', 'absensi', 'laporan', 'foto', 'karyawan'];
+const PANTAU_BOLEH = ['logout', 'dashboard', 'absensi', 'laporan', 'foto', 'karyawan', 'menunggu'];
 
 function loginPantau_(p) {
   const st = settings_();
@@ -551,7 +570,8 @@ function dashboard_(p) {
   const map = {};
   rows_(SH.A).filter(a => a.Tanggal === tgl).forEach(a => { map[a.KaryawanID] = a; });
 
-  const c = { total: ks.length, hadir: 0, terlambat: 0, pulang: 0, tidak: 0, alpa: 0, belum: 0 };
+  const c = { total: ks.length, hadir: 0, terlambat: 0, pulang: 0, tidak: 0, alpa: 0, belum: 0,
+              menunggu: rows_(SH.A).filter(isMenunggu_).length };
   const list = ks.map(k => {
     const a = map[k.ID];
     const rec = a ? pubAbs_(a) : null;
@@ -566,6 +586,48 @@ function dashboard_(p) {
   }).sort((a, b) => a.nama.localeCompare(b.nama));
 
   return { tanggal: tgl, hari_ini: today_(), ringkas: c, list: list };
+}
+
+/* ---------- Konfirmasi absen di luar radius ---------- */
+const isMenunggu_ = a => a.VerifMasuk === 'Menunggu' || a.VerifPulang === 'Menunggu';
+
+function menunggu_() {
+  return rows_(SH.A).filter(isMenunggu_)
+    .sort((a, b) => (a.Tanggal + a.JamMasuk).localeCompare(b.Tanggal + b.JamMasuk))
+    .map(pubAbs_);
+}
+
+function verifikasi_(p) {
+  return withLock_(() => {
+    const a = rows_(SH.A).find(x => x.ID === p.id);
+    if (!a) throw new Error('Data absensi tidak ditemukan');
+    const bagian = p.bagian === 'pulang' ? 'pulang' : 'masuk';
+    const keputusan = p.keputusan === 'Ditolak' ? 'Ditolak' : 'Disetujui';
+    const kol = bagian === 'masuk' ? 'VerifMasuk' : 'VerifPulang';
+    if (a[kol] !== 'Menunggu') throw new Error('Absen ' + bagian + ' ini tidak sedang menunggu konfirmasi');
+    const catatan = String(p.catatan || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (keputusan === 'Ditolak' && !catatan) throw new Error('Tulis alasan penolakan');
+    const jejak = (bagian === 'masuk' ? 'Masuk' : 'Pulang') + ' ' + keputusan.toLowerCase() + (catatan ? ': ' + catatan : '');
+
+    a[kol] = keputusan;
+    a.VerifCatatan = [a.VerifCatatan, jejak].filter(Boolean).join(' | ').slice(0, 1000);
+    a.VerifOleh = 'Admin ' + stamp_();
+    a.Diubah = stamp_() + ' (admin)';
+    if (keputusan === 'Ditolak') {
+      if (bagian === 'masuk') {
+        // Kehadiran tidak diakui → Alpa (jam & foto tetap tersimpan sebagai jejak)
+        a.Status = 'Alpa';
+        a.TelatMenit = '0';
+        if (a.VerifPulang === 'Menunggu') a.VerifPulang = '';
+      } else {
+        // Absen pulang tidak diakui → dikosongkan agar karyawan bisa absen pulang ulang dari kantor
+        a.Keterangan = [a.Keterangan, 'Absen pulang ' + String(a.JamPulang).slice(0, 5) + ' di luar area ditolak'].filter(Boolean).join('; ').slice(0, 300);
+        a.JamPulang = ''; a.LokasiPulang = ''; a.AlamatPulang = ''; a.JarakPulang = '';
+      }
+    }
+    writeObj_(SH.A, a, a._row);
+    return pubAbs_(a);
+  });
 }
 
 function listKaryawan_() {
@@ -719,6 +781,7 @@ function saveSettings_(p) {
     setSetting_('akurasi_maks', accMax);
     setSetting_('wajib_laporan', p.wajib_laporan === 'ya' || p.wajib_laporan === 'tidak' ? p.wajib_laporan : cur.wajib_laporan);
     setSetting_('laporan_edit_hari', lapHari);
+    setSetting_('luar_radius', p.luar_radius === 'tolak' || p.luar_radius === 'konfirmasi' ? p.luar_radius : (cur.luar_radius || DEF.luar_radius));
 
     if (p.password_baru) {
       if (String(p.password_baru).length < 6) throw new Error('Password baru minimal 6 karakter');
@@ -827,7 +890,10 @@ function pubAbs_(a) {
     telat: Number(a.TelatMenit) || 0, lokasiMasuk: a.LokasiMasuk, lokasiPulang: a.LokasiPulang,
     jarak: a.JarakMasuk, ket: a.Keterangan, diubah: a.Diubah,
     fotoMasuk: a.FotoMasuk || '', fotoPulang: a.FotoPulang || '',
-    alamatMasuk: a.AlamatMasuk || '', alamatPulang: a.AlamatPulang || ''
+    alamatMasuk: a.AlamatMasuk || '', alamatPulang: a.AlamatPulang || '',
+    jarakPulang: a.JarakPulang || '', alasanMasuk: a.AlasanMasuk || '', alasanPulang: a.AlasanPulang || '',
+    verifMasuk: a.VerifMasuk || '', verifPulang: a.VerifPulang || '',
+    verifCatatan: a.VerifCatatan || '', verifOleh: a.VerifOleh || ''
   };
 }
 

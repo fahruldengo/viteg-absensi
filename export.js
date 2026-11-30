@@ -59,6 +59,13 @@ const Export = (() => {
   const fotoUrl = id => id ? 'https://drive.google.com/file/d/' + id + '/view' : '';
   const durasiMenit = (a, b) => { const x = U.toMin(a), y = U.toMin(b); return x === null || y === null || y < x ? null : y - x; };
 
+  // Ringkasan konfirmasi absen di luar area: "Masuk: Disetujui (alasan) · Pulang: Menunggu (alasan)"
+  function konfTeks(r) {
+    return [['Masuk', r.verifMasuk, r.alasanMasuk], ['Pulang', r.verifPulang, r.alasanPulang]]
+      .filter(([, v]) => v)
+      .map(([b, v, a]) => `${b}: ${v}${a ? ' (' + a + ')' : ''}`).join(' · ');
+  }
+
   function rekapAbsensi(list) {
     const m = {};
     list.forEach(r => {
@@ -257,7 +264,7 @@ const Export = (() => {
         { key: 'jarak', h: 'Jarak (m)', w: 9, align: 'center' }, { key: 'alamatM', h: 'Alamat Masuk', w: 36, wrap: true },
         { key: 'alamatP', h: 'Alamat Pulang', w: 36, wrap: true }, { key: 'peta', h: 'Peta', w: 9, align: 'center' },
         { key: 'fotoM', h: 'Foto Masuk', w: 10, align: 'center' }, { key: 'fotoP', h: 'Foto Pulang', w: 10, align: 'center' },
-        { key: 'ket', h: 'Keterangan', w: 28, wrap: true }
+        { key: 'konf', h: 'Konfirmasi Luar Area', w: 30, wrap: true }, { key: 'ket', h: 'Keterangan', w: 28, wrap: true }
       ];
       const ws = await sheetBaru(wb, 'Data Absensi', meta, 'Data Kehadiran Karyawan', cols);
       const data = rows.map((r, i) => ({
@@ -268,7 +275,7 @@ const Export = (() => {
         peta: r.lokasiMasuk ? { text: 'Buka', hyperlink: mapsUrl(r.lokasiMasuk) } : '',
         fotoM: r.fotoMasuk ? { text: 'Lihat', hyperlink: fotoUrl(r.fotoMasuk) } : '',
         fotoP: r.fotoPulang ? { text: 'Lihat', hyperlink: fotoUrl(r.fotoPulang) } : '',
-        ket: r.ket || ''
+        konf: konfTeks(r), ket: r.ket || ''
       }));
       tabelExcel(ws, 6, cols, data, { freezeCol: 4 });
 
@@ -317,7 +324,7 @@ const Export = (() => {
       head: [['No', 'Tanggal', 'Nama', 'Masuk', 'Pulang', 'Durasi', 'Status', 'Telat', 'Jarak', 'Alamat Masuk', 'Keterangan']],
       body: rows.map((r, i) => [i + 1, U.fmtTgl(r.tanggal), `${r.nama}\n${r.karyawanId}`, U.hm(r.jamMasuk), U.hm(r.jamPulang),
         U.durasi(r.jamMasuk, r.jamPulang), r.status, r.telat ? U.menit(r.telat) : '—', r.jarak ? r.jarak + ' m' : '—',
-        r.alamatMasuk || '—', r.ket || '']),
+        r.alamatMasuk || '—', [konfTeks(r) ? 'Luar area — ' + konfTeks(r) : '', r.ket || ''].filter(Boolean).join('\n')]),
       columns: ['no', 'tgl', 'nama', 'masuk', 'pulang', 'durasi', 'status', 'telat', 'jarak', 'alamat', 'ket'].map(k => ({ dataKey: k })),
       columnStyles: { no: { halign: 'center', cellWidth: 9 }, tgl: { cellWidth: 26 }, nama: { cellWidth: 38, fontStyle: 'bold' },
         masuk: { halign: 'center', cellWidth: 14 }, pulang: { halign: 'center', cellWidth: 14 }, durasi: { halign: 'center', cellWidth: 16 },
