@@ -6,29 +6,27 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d1250">
+  <meta name="theme-color" content="#ffffff">
   <title>Absensi Karyawan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261208a">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261208b">
+  <link rel="stylesheet" href="absen.css?v=20261208b">
 </head>
-<body>
-  <main class="absen-wrap">
-    <header class="absen-head">
-      <img src="assets/logo.png" class="brand-logo" alt="VTEG" height="54" style="height:54px;width:auto">
-      <div>
-        <div class="eyebrow">Absensi Karyawan</div>
-        <h1 id="instansi">Memuat…</h1>
-      </div>
+<body class="absen">
+  <main class="a-wrap">
+    <header class="a-top">
+      <img src="assets/logo.png" class="a-logo" alt="VTEG" height="34" style="height:34px;width:auto">
+      <span id="instansi" class="a-org">Memuat…</span>
     </header>
 
     <div id="notice" class="notice hidden"></div>
 
-    <section class="clock-card">
+    <section class="a-time">
       <div class="clock" id="clock">--:--:--</div>
-      <div class="date" id="date">—</div>
-      <div class="shift">
+      <div class="a-date" id="date">—</div>
+      <div class="shift a-shift">
         <span id="shiftNama" class="hidden">Shift <b></b></span>
         <span>Masuk <b id="jamMasuk">--:--</b></span>
         <span>Pulang <b id="jamPulang">--:--</b></span>
@@ -36,59 +34,64 @@
       </div>
     </section>
 
-    <section class="card">
-      <label class="lbl" for="cari">Karyawan</label>
-      <input id="cari" class="inp" placeholder="Cari nama atau ID…" autocomplete="off">
-      <select id="karyawan" class="inp">
-        <option value="">— Pilih nama Anda —</option>
-      </select>
+    <section class="a-form">
+      <div class="a-field">
+        <label class="a-lbl" for="cari">Nama</label>
+        <input id="cari" class="inp" placeholder="Cari nama atau ID" autocomplete="off">
+        <select id="karyawan" class="inp" aria-label="Pilih nama">
+          <option value="">Pilih nama Anda</option>
+        </select>
+      </div>
 
-      <div id="statusBox" class="status-box hidden">
+      <div id="statusBox" class="status-box a-status hidden">
         <div><span>Masuk</span><b id="stMasuk">—</b></div>
         <div><span>Pulang</span><b id="stPulang">—</b></div>
         <div><span>Status</span><b id="stStatus">—</b></div>
       </div>
 
-      <div id="lapSection" class="lap-section hidden">
-        <label class="lbl">Laporan kerja hari ini <span id="lapReq" class="req"></span></label>
+      <div id="lapSection" class="lap-section a-field hidden">
+        <label class="a-lbl">Laporan kerja hari ini <span id="lapReq" class="req"></span></label>
         <div class="lap-info" id="lapInfo">Tulis pekerjaan yang Anda kerjakan hari ini, lalu absen pulang.</div>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnBawaan" style="margin-bottom:10px">↻ Muat pekerjaan belum selesai</button>
+        <button type="button" class="btn btn-ghost btn-sm a-link" id="btnBawaan">↻ Muat pekerjaan belum selesai</button>
         <div id="lapEditor"></div>
       </div>
 
-      <label class="lbl">Foto Lokasi <span id="fotoReq" class="req"></span></label>
-      <div class="cam" id="cam">
-        <video id="video" playsinline muted autoplay class="hidden"></video>
-        <img id="snap" class="hidden" alt="Foto lokasi">
-        <div class="cam-empty" id="camEmpty">
-          <button type="button" id="btnCam" class="btn btn-dark">Buka Kamera</button>
-          <small id="camHint">Foto diambil langsung dari kamera, lengkap dengan waktu & koordinat.</small>
+      <div class="a-field">
+        <label class="a-lbl">Foto lokasi <span id="fotoReq" class="req"></span></label>
+        <div class="cam" id="cam">
+          <video id="video" playsinline muted autoplay class="hidden"></video>
+          <img id="snap" class="hidden" alt="Foto lokasi">
+          <div class="cam-empty" id="camEmpty">
+            <button type="button" id="btnCam" class="btn btn-ghost">Buka kamera</button>
+            <small id="camHint">Foto diambil langsung dari kamera, lengkap dengan waktu dan koordinat.</small>
+          </div>
         </div>
+        <div class="cam-actions" id="camActions">
+          <button type="button" id="btnFlip" class="btn btn-ghost btn-sm hidden">Ganti kamera</button>
+          <button type="button" id="btnShot" class="btn btn-primary hidden">Ambil foto</button>
+          <button type="button" id="btnRetake" class="btn btn-ghost btn-sm hidden">Ulangi foto</button>
+        </div>
+        <div class="loc wait" id="loc"><span class="loc-dot"></span><span id="locText">Mendeteksi lokasi…</span></div>
       </div>
-      <div class="cam-actions" id="camActions">
-        <button type="button" id="btnFlip" class="btn btn-ghost btn-sm hidden">Ganti kamera</button>
-        <button type="button" id="btnShot" class="btn btn-primary hidden">Ambil Foto</button>
-        <button type="button" id="btnRetake" class="btn btn-ghost btn-sm hidden">Ulangi foto</button>
-      </div>
-
-      <div class="loc wait" id="loc"><span class="loc-dot"></span><span id="locText">Mendeteksi lokasi…</span></div>
 
       <div id="luarBox" class="luar-box hidden">
         <b>Anda di luar area kantor</b>
         <p id="luarText">Absen tetap bisa diajukan, tetapi harus dikonfirmasi admin. Foto lokasi dan alasan wajib diisi.</p>
-        <textarea id="alasan" class="inp" maxlength="300" rows="2" placeholder="Alasan, mis. kunjungan ke outlet Limba / rapat di kantor mitra"></textarea>
+        <textarea id="alasan" class="inp" maxlength="300" rows="2" placeholder="Alasan, mis. kunjungan ke outlet Limba atau rapat di kantor mitra"></textarea>
       </div>
 
-      <label class="lbl" for="pin">PIN</label>
-      <input id="pin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+      <div class="a-field">
+        <label class="a-lbl" for="pin">PIN</label>
+        <input id="pin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+      </div>
 
-      <div class="btn-row">
-        <button id="btnMasuk" class="btn btn-primary btn-lg" disabled>Absen Masuk</button>
-        <button id="btnPulang" class="btn btn-dark btn-lg" disabled>Absen Pulang</button>
+      <div class="btn-row a-actions">
+        <button id="btnMasuk" class="btn btn-primary btn-lg" disabled>Absen masuk</button>
+        <button id="btnPulang" class="btn btn-ghost btn-lg" disabled>Absen pulang</button>
       </div>
     </section>
 
-    <footer class="absen-foot"><a href="saya.html">Performa Saya</a><span class="muted"> · </span><a href="admin.html">Panel Admin</a></footer>
+    <footer class="a-foot"><a href="saya.html">Performa saya</a><a href="admin.html">Panel admin</a></footer>
   </main>
 
   <div id="result" class="overlay hidden">
@@ -97,14 +100,14 @@
       <h2 id="rTitle">Berhasil</h2>
       <div id="rTime" class="result-time">--:--</div>
       <p id="rDesc"></p>
-      <button id="rClose" class="btn btn-dark btn-lg">Selesai</button>
+      <button id="rClose" class="btn btn-primary btn-lg">Selesai</button>
     </div>
   </div>
 
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261208a"></script>
-  <script src="api.js?v=20261208a"></script>
-  <script src="absen.js?v=20261208a"></script>
+  <script src="config.js?v=20261208b"></script>
+  <script src="api.js?v=20261208b"></script>
+  <script src="absen.js?v=20261208b"></script>
 </body>
 </html>

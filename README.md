@@ -11,6 +11,7 @@ Frontend statis (GitHub Pages) + Google Apps Script (API GET-only) + Google Shee
 | `api.js` | Helper API & format (dipakai kedua halaman) |
 | `export.js` | Download Excel (.xlsx) & PDF untuk Data Absensi & Laporan Kerja |
 | `style.css` | Tampilan |
+| `absen.css` | Tampilan khusus halaman absen (minimalis, font Geist) |
 | `config.js` | URL API & zona waktu — **jangan ditimpa saat update** |
 | `Code.gs` | Backend Apps Script (tidak di-upload ke GitHub) |
 | `saya.html` + `saya.js` | Halaman Performa Saya (login karyawan) |

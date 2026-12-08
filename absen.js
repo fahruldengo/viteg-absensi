@@ -56,7 +56,7 @@
     const sel = $('karyawan');
     const cur = sel.value;
     const list = S.karyawan.filter(k => !q || k.nama.toLowerCase().includes(q) || k.id.toLowerCase().includes(q));
-    sel.innerHTML = '<option value="">' + (list.length ? '— Pilih nama Anda —' : 'Tidak ada yang cocok') + '</option>' +
+    sel.innerHTML = '<option value="">' + (list.length ? 'Pilih nama Anda' : 'Tidak ada yang cocok') + '</option>' +
       list.map(k => `<option value="${U.esc(k.id)}">${U.esc(k.nama)} · ${U.esc(k.id)}${k.jabatan ? ' — ' + U.esc(k.jabatan) : ''}</option>`).join('');
     if (list.some(k => k.id === cur)) sel.value = cur;
     else if (q && list.length === 1) { sel.value = list[0].id; onSelect(); }
@@ -394,7 +394,7 @@
     g.fillStyle = grad;
     g.fillRect(0, h - blockH - f * 2, w, blockH + f * 2);
 
-    const font = (wt, sz) => `${wt} ${sz}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    const font = (wt, sz) => `${wt} ${sz}px "Geist", system-ui, sans-serif`;
     g.fillStyle = '#fff';
     g.textBaseline = 'alphabetic';
     let y = h - blockH + pad + big;
