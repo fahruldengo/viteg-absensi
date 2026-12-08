@@ -29,10 +29,13 @@
       S.info = info;
       S.karyawan = info.karyawan || [];
       $('instansi').textContent = info.nama_instansi;
+      $('footOrg').textContent = info.nama_instansi;
+      $('footYear').textContent = U.isoDate(new Date(Date.now() + S.offset)).slice(0, 4);
       document.title = 'Absensi — ' + info.nama_instansi;
       S.shift = null;
       tampilShift();
       $('fotoReq').textContent = info.wajib_foto ? '(wajib)' : '(opsional)';
+      $('fotoReq').classList.toggle('opt', !info.wajib_foto);
       renderOptions();
       const last = U.store.get('absen_last_id');
       if (last && S.karyawan.some(k => k.id === last)) {
@@ -63,9 +66,44 @@
     else if (cur && !list.some(k => k.id === cur)) onSelect();
   }
 
+  /* ---------- Pencarian nama (daftar saran) ---------- */
+  let taIdx = -1, taItems = [];
+  function renderTA(buka) {
+    const list = $('taList');
+    if (!buka || !S.karyawan.length) {
+      list.classList.add('hidden'); $('cari').setAttribute('aria-expanded', 'false'); return;
+    }
+    const q = $('cari').value.trim().toLowerCase();
+    const pilih = S.karyawan.find(k => k.id === $('karyawan').value);
+    const semua = pilih && q === pilih.nama.toLowerCase(); // nama sudah dipilih → tampilkan semua
+    taItems = S.karyawan.filter(k => semua || !q || k.nama.toLowerCase().includes(q) || k.id.toLowerCase().includes(q)).slice(0, 60);
+    taIdx = taItems.findIndex(k => pilih && k.id === pilih.id);
+    list.innerHTML = taItems.length
+      ? taItems.map((k, i) => `<li role="option" data-id="${U.esc(k.id)}" class="${i === taIdx ? 'on' : ''}"><span>${U.esc(k.nama)}</span><small>${U.esc(k.id)}${k.jabatan ? ' · ' + U.esc(k.jabatan) : ''}</small></li>`).join('')
+      : '<li class="kosong">Nama tidak ditemukan</li>';
+    list.classList.remove('hidden');
+    $('cari').setAttribute('aria-expanded', 'true');
+  }
+  function sorotTA() {
+    [...$('taList').children].forEach((li, i) => li.classList.toggle('on', i === taIdx));
+    const on = $('taList').children[taIdx];
+    on && on.scrollIntoView({ block: 'nearest' });
+  }
+  function pilihTA(id) {
+    const k = S.karyawan.find(x => x.id === id);
+    if (!k) return;
+    $('cari').value = k.nama;
+    $('karyawan').innerHTML = `<option value="">Pilih nama Anda</option><option value="${U.esc(k.id)}">${U.esc(k.nama)}</option>`;
+    $('karyawan').value = k.id;
+    renderTA(false);
+    onSelect();
+  }
+
   /* ---------- Status hari ini ---------- */
   async function onSelect() {
     const id = $('karyawan').value;
+    const kSel = S.karyawan.find(x => x.id === id);
+    if (kSel && document.activeElement !== $('cari')) $('cari').value = kSel.nama;
     S.rec = null;
     S.shift = null;
     tampilShift();
@@ -97,7 +135,9 @@
     $('lapSection').classList.toggle('hidden', !tampil);
     if (!tampil) return;
     if (!lapEd) lapEd = Lap.editor($('lapEditor'), [], { tanggal: () => S.tglRec || (S.info && S.info.tanggal) });
-    $('lapReq').textContent = S.info && S.info.wajib_laporan && !r.laporanCount ? '(wajib)' : '(opsional)';
+    const lapWajib = !!(S.info && S.info.wajib_laporan && !r.laporanCount);
+    $('lapReq').textContent = lapWajib ? '(wajib)' : '(opsional)';
+    $('lapReq').classList.toggle('opt', !lapWajib);
     $('lapInfo').textContent = r.laporanCount
       ? `Sudah ada ${r.laporanCount} pekerjaan tercatat hari ini. Isian di bawah akan ditambahkan.`
       : 'Tulis pekerjaan yang Anda kerjakan hari ini. Tersimpan saat Anda absen pulang.';
@@ -179,14 +219,14 @@
     if (!S.pos) return;
     const i = S.info;
     let txt = `Lokasi terdeteksi (±${S.pos.acc} m)`;
-    let cls = 'ok';
+    let cls = 'ok', ringkas = '';
     if (i && i.kantor_lat && i.kantor_lng) {
       const d = Math.round(U.dist(S.pos.lat, S.pos.lng, +i.kantor_lat, +i.kantor_lng));
       txt = `${d.toLocaleString('id-ID')} m dari kantor (±${S.pos.acc} m)`;
-      if (i.radius_meter > 0 && d > i.radius_meter) { cls = 'bad'; txt += ` — di luar radius ${i.radius_meter} m`; }
-      else if (i.radius_meter > 0 && i.akurasi_maks > 0 && S.pos.acc > i.akurasi_maks) { cls = 'bad'; txt += ' — sinyal GPS lemah'; }
+      if (i.radius_meter > 0 && d > i.radius_meter) { cls = 'bad'; txt += ` — di luar radius ${i.radius_meter} m`; ringkas = 'Di luar area kantor'; }
+      else if (i.radius_meter > 0 && i.akurasi_maks > 0 && S.pos.acc > i.akurasi_maks) { cls = 'bad'; txt += ' — sinyal GPS lemah'; ringkas = 'Sinyal GPS lemah'; }
     }
-    setLoc(cls, txt);
+    setLoc(cls, txt, ringkas);
     tampilLuar(cls === 'bad');
   }
 
@@ -198,10 +238,24 @@
     if (pesan) $('luarText').textContent = pesan;
   }
 
-  function setLoc(cls, txt) {
+  function setLoc(cls, txt, ringkas) {
     $('loc').className = 'loc ' + cls;
     $('locText').textContent = txt;
+    const radius = S.info && S.info.radius_meter > 0 && S.info.kantor_lat;
+    $('hdrLok').className = cls === 'bad' ? 'lok-bad' : '';
+    $('hdrLok').querySelector('span').textContent = ringkas ||
+      (cls === 'ok' ? (radius ? 'Di area kantor' : 'Lokasi terdeteksi') : cls === 'bad' ? 'Lokasi tidak aktif' : 'Mendeteksi lokasi…');
   }
+
+  // Status koneksi internet di baris atas
+  function setNet() {
+    const on = navigator.onLine !== false;
+    $('hdrNet').className = on ? 'net-ok' : 'net-off';
+    $('hdrNet').querySelector('span').textContent = on ? 'Terhubung' : 'Tidak ada koneksi';
+  }
+  window.addEventListener('online', setNet);
+  window.addEventListener('offline', setNet);
+  setNet();
 
   function freshPosition() {
     return new Promise(resolve => {
@@ -239,7 +293,7 @@
 
     S.busy = true; setButtons(true);
     const btn = tipe === 'masuk' ? $('btnMasuk') : $('btnPulang');
-    const label = btn.textContent;
+    const label = btn.innerHTML;
     btn.innerHTML = '<span class="spinner"></span> Memproses…';
     try {
       const pos = await freshPosition();
@@ -271,7 +325,7 @@
       } else showError(e.message);
     } finally {
       S.busy = false;
-      btn.textContent = label;
+      btn.innerHTML = label;
       setButtons(true);
     }
   }
@@ -448,7 +502,35 @@
   $('btnFlip').addEventListener('click', () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; openCamera(); });
 
   /* ---------- Event ---------- */
-  $('cari').addEventListener('input', renderOptions);
+  $('cari').addEventListener('input', () => { renderOptions(); renderTA(true); });
+  $('cari').addEventListener('focus', () => renderTA(true));
+  $('cari').addEventListener('blur', () => setTimeout(() => renderTA(false), 150));
+  $('cari').addEventListener('keydown', e => {
+    const buka = !$('taList').classList.contains('hidden');
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!buka) renderTA(true); taIdx = Math.min(taIdx + 1, taItems.length - 1); sorotTA(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); taIdx = Math.max(taIdx - 1, 0); sorotTA(); }
+    else if (e.key === 'Enter' && buka && taItems[taIdx]) { e.preventDefault(); pilihTA(taItems[taIdx].id); }
+    else if (e.key === 'Enter' && buka && taItems.length === 1) { e.preventDefault(); pilihTA(taItems[0].id); }
+    else if (e.key === 'Escape') renderTA(false);
+  });
+  $('taList').addEventListener('mousedown', e => {
+    const li = e.target.closest('li[data-id]');
+    if (li) { e.preventDefault(); pilihTA(li.dataset.id); }
+  });
+  $('btnLoc').addEventListener('click', async () => {
+    const b = $('btnLoc'), html = b.innerHTML;
+    b.disabled = true; b.innerHTML = '<span class="spinner"></span> Memperbarui…';
+    if (!S.pos) setLoc('wait', 'Mendeteksi lokasi…');
+    const pos = await freshPosition();
+    b.disabled = false; b.innerHTML = html;
+    if (!pos) U.toast('Lokasi belum didapat. Aktifkan GPS dan izinkan akses lokasi.', 'err');
+  });
+  $('pinEye').addEventListener('click', () => {
+    const p = $('pin'), lihat = p.type === 'password';
+    p.type = lihat ? 'text' : 'password';
+    $('pinEye').setAttribute('aria-label', lihat ? 'Sembunyikan PIN' : 'Tampilkan PIN');
+    $('pinEye').querySelector('use').setAttribute('href', lihat ? '#i-eyeoff' : '#i-eye');
+  });
   $('karyawan').addEventListener('change', onSelect);
   $('pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
   $('pin').addEventListener('keydown', e => {
