@@ -57,7 +57,9 @@ const Export = (() => {
   const periodeTeks = m => m.dari === m.sampai ? U.fmtTgl(m.dari) : `${U.fmtTgl(m.dari)} – ${U.fmtTgl(m.sampai)}`;
   const mapsUrl = loc => loc ? 'https://www.google.com/maps?q=' + encodeURIComponent(loc) : '';
   const fotoUrl = id => id ? 'https://drive.google.com/file/d/' + id + '/view' : '';
-  const durasiMenit = (a, b) => { const x = U.toMin(a), y = U.toMin(b); return x === null || y === null || y < x ? null : y - x; };
+  const durasiMenit = (a, b) => { const x = U.toMin(a), y = U.toMin(b); return x === null || y === null ? null : (y >= x ? y - x : y + 1440 - x); };
+
+  const shiftTeks = r => r.shiftNama ? `${r.shiftNama} (${r.shiftMasuk}–${r.shiftPulang})` : '';
 
   // Ringkasan konfirmasi absen di luar area: "Masuk: Disetujui (alasan) · Pulang: Menunggu (alasan)"
   function konfTeks(r) {
@@ -258,7 +260,7 @@ const Export = (() => {
 
       const cols = [
         { key: 'no', h: 'No', w: 11, align: 'center' }, { key: 'tgl', h: 'Tanggal', w: 17 }, { key: 'id', h: 'ID', w: 9 },
-        { key: 'nama', h: 'Nama', w: 24, bold: true }, { key: 'masuk', h: 'Masuk', w: 8, align: 'center' },
+        { key: 'nama', h: 'Nama', w: 24, bold: true }, { key: 'shift', h: 'Shift', w: 18 }, { key: 'masuk', h: 'Masuk', w: 8, align: 'center' },
         { key: 'pulang', h: 'Pulang', w: 8, align: 'center' }, { key: 'durasi', h: 'Durasi', w: 9, align: 'center' },
         { key: 'status', h: 'Status', w: 12, status: true }, { key: 'telat', h: 'Telat (mnt)', w: 9, align: 'center' },
         { key: 'jarak', h: 'Jarak (m)', w: 9, align: 'center' }, { key: 'alamatM', h: 'Alamat Masuk', w: 36, wrap: true },
@@ -268,7 +270,7 @@ const Export = (() => {
       ];
       const ws = await sheetBaru(wb, 'Data Absensi', meta, 'Data Kehadiran Karyawan', cols);
       const data = rows.map((r, i) => ({
-        no: i + 1, tgl: U.fmtTgl(r.tanggal), id: r.karyawanId, nama: r.nama,
+        no: i + 1, tgl: U.fmtTgl(r.tanggal), id: r.karyawanId, nama: r.nama, shift: shiftTeks(r),
         masuk: r.jamMasuk ? r.jamMasuk.slice(0, 5) : '', pulang: r.jamPulang ? r.jamPulang.slice(0, 5) : '',
         durasi: U.durasi(r.jamMasuk, r.jamPulang).replace('—', ''), status: r.status, telat: r.telat || '',
         jarak: r.jarak ? Number(r.jarak) : '', alamatM: r.alamatMasuk || '', alamatP: r.alamatPulang || '',
@@ -322,7 +324,7 @@ const Export = (() => {
     at(doc, {
       startY: y,
       head: [['No', 'Tanggal', 'Nama', 'Masuk', 'Pulang', 'Durasi', 'Status', 'Telat', 'Jarak', 'Alamat Masuk', 'Keterangan']],
-      body: rows.map((r, i) => [i + 1, U.fmtTgl(r.tanggal), `${r.nama}\n${r.karyawanId}`, U.hm(r.jamMasuk), U.hm(r.jamPulang),
+      body: rows.map((r, i) => [i + 1, U.fmtTgl(r.tanggal), `${r.nama}\n${r.karyawanId}${r.shiftNama ? '\n' + shiftTeks(r) : ''}`, U.hm(r.jamMasuk), U.hm(r.jamPulang),
         U.durasi(r.jamMasuk, r.jamPulang), r.status, r.telat ? U.menit(r.telat) : '—', r.jarak ? r.jarak + ' m' : '—',
         r.alamatMasuk || '—', [konfTeks(r) ? 'Luar area — ' + konfTeks(r) : '', r.ket || ''].filter(Boolean).join('\n')]),
       columns: ['no', 'tgl', 'nama', 'masuk', 'pulang', 'durasi', 'status', 'telat', 'jarak', 'alamat', 'ket'].map(k => ({ dataKey: k })),

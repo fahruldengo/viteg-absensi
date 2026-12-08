@@ -69,8 +69,9 @@ const U = {
   toMin(t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; },
   durasi(a, b) {
     const x = U.toMin(a), y = U.toMin(b);
-    if (x === null || y === null || y < x) return '—';
-    const d = y - x; return `${Math.floor(d / 60)}j ${d % 60}m`;
+    if (x === null || y === null) return '—';
+    const d = y >= x ? y - x : y + 1440 - x; // shift melewati tengah malam
+    return `${Math.floor(d / 60)}j ${d % 60}m`;
   },
   menit(n) { n = Number(n) || 0; return n >= 60 ? `${Math.floor(n / 60)}j ${n % 60}m` : `${n}m`; },
   dist(lat1, lng1, lat2, lng2) {

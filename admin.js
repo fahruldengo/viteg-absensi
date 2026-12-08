@@ -9,6 +9,12 @@
   const S = { token: U.session.get(KEY + '_token'), karyawan: [], absensi: [], settings: null, tab: 'dashboard' };
 
   const today = () => U.isoDate(new Date());
+  // Shift kerja (dari Pengaturan; hanya tersedia di panel admin)
+  const shiftOn = () => !!(S.settings && S.settings.shift_aktif === 'ya');
+  const shiftList = () => (S.settings && S.settings.shifts) || [];
+  const shiftCari = kode => shiftList().find(x => x.kode === kode) || shiftList()[0];
+  const chip = (kode, nama, masuk, pulang) => nama
+    ? `<span class="shift-chip s-${U.esc(kode || 'S1')}" title="${U.esc(masuk)}–${U.esc(pulang)}">${U.esc(nama)} ${U.esc(masuk)}–${U.esc(pulang)}</span>` : '';
 
   /* ---------- API dengan token ---------- */
   async function adm(action, params = {}) {
@@ -39,6 +45,7 @@
     $('login').classList.add('hidden');
     $('app').classList.remove('hidden');
     $('tInstansi').textContent = U.session.get(KEY + '_instansi') || '—';
+    if (!PANTAU) await ensureSettings();
     await loadKaryawan(true);
     if (!S.token) return; // sesi habis → sudah kembali ke login
     switchTab(S.tab);
@@ -76,6 +83,8 @@
 
   /* ---------- Tabs ---------- */
   function switchTab(tab) {
+    if (S.tab === 'jadwal' && tab !== 'jadwal' && J.ubah.size && !confirm('Perubahan jadwal belum disimpan dan akan hilang. Lanjutkan?')) return;
+    if (tab !== 'jadwal') J.ubah.clear();
     S.tab = tab;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + tab));
@@ -84,6 +93,7 @@
     if (tab === 'karyawan') renderKaryawan();
     if (tab === 'laporan' && !S.laporanLoaded) loadLaporan();
     if (tab === 'konfirmasi') loadKonfirmasi();
+    if (tab === 'jadwal') loadJadwal();
     if (tab === 'pengaturan') loadSettings();
   }
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -93,6 +103,13 @@
   $('dTanggal').addEventListener('change', loadDashboard);
   $('dToday').addEventListener('click', () => { $('dTanggal').value = today(); loadDashboard(); });
   $('dRefresh').addEventListener('click', loadDashboard);
+
+  // Hari ini, jam sekarang belum masuk jam shift (dan bukan sisa shift malam kemarin)
+  function belumMulai(sh, d) {
+    if (!sh || d.tanggal !== d.hari_ini) return false;
+    const now = U.toMin(U.time(new Date())), m = U.toMin(sh.masuk), p = U.toMin(sh.pulang);
+    return p > m ? now < m : (now < m && now >= p);
+  }
 
   async function loadDashboard() {
     const tgl = $('dTanggal').value || today();
@@ -120,11 +137,11 @@
       $('dBody').innerHTML = d.list.map(x => {
         const r = x.rec;
         return `<tr>
-          <td><b>${U.esc(x.nama)}</b><span class="sub">${U.esc(x.id)}${x.jabatan ? ' · ' + U.esc(x.jabatan) : ''}</span></td>
+          <td><b>${U.esc(x.nama)}</b><span class="sub">${U.esc(x.id)}${x.jabatan ? ' · ' + U.esc(x.jabatan) : ''}</span>${x.shift ? chip(x.shift.kode, x.shift.nama, x.shift.masuk, x.shift.pulang) : ''}</td>
           <td class="num">${r ? U.hm(r.jamMasuk) : '—'}${r && r.telat ? `<span class="sub" style="color:var(--late)">+${U.menit(r.telat)}</span>` : ''}</td>
           <td class="num">${r ? U.hm(r.jamPulang) : '—'}</td>
           <td class="num">${r ? U.durasi(r.jamMasuk, r.jamPulang) : '—'}</td>
-          <td>${U.badge(r && r.status)}${U.verif(r)}</td>
+          <td>${!r && belumMulai(x.shift, d) ? '<span class="badge b-none">Shift belum mulai</span>' : U.badge(r && r.status)}${U.verif(r)}</td>
           <td>${r && r.ket ? U.esc(r.ket) : '<span class="muted">—</span>'}</td>
           <td class="act">${r
             ? `<button class="btn btn-ghost btn-sm" data-detail="${U.esc(r.id)}">Detail</button>${PANTAU ? '' : `<button class="btn btn-ghost btn-sm" data-edit="${U.esc(r.id)}">Edit</button>`}`
@@ -189,7 +206,7 @@
         const loc = [mapLink(r.lokasiMasuk, 'Masuk'), mapLink(r.lokasiPulang, 'Pulang')].filter(Boolean).join(' · ');
         return `<tr>
           <td class="num">${U.fmtTgl(r.tanggal)}</td>
-          <td><b>${U.esc(r.nama)}</b><span class="sub">${U.esc(r.karyawanId)}</span></td>
+          <td><b>${U.esc(r.nama)}</b><span class="sub">${U.esc(r.karyawanId)}</span>${chip(r.shiftKode, r.shiftNama, r.shiftMasuk, r.shiftPulang)}</td>
           <td class="num">${U.hm(r.jamMasuk)}${r.telat ? `<span class="sub" style="color:var(--late)">+${U.menit(r.telat)}</span>` : ''}</td>
           <td class="num">${U.hm(r.jamPulang)}</td>
           <td class="num">${U.durasi(r.jamMasuk, r.jamPulang)}</td>
@@ -261,6 +278,7 @@
             <select name="karyawanId" class="inp" required ${edit ? 'disabled' : ''}><option value="">— Pilih —</option>${opts}</select></div>
           <div><label class="lbl">Tanggal</label><input name="tanggal" type="date" class="inp" value="${U.esc(r.tanggal || '')}" required ${edit ? 'disabled' : ''}></div>
           <div><label class="lbl">Status</label><select name="status" class="inp">${STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          ${shiftOn() ? `<div class="full"><label class="lbl">Shift</label><select name="shift" class="inp">${shiftList().map(x => `<option value="${x.kode}">${U.esc(x.nama)} (${x.masuk}–${x.pulang}, toleransi ${x.tol} mnt)</option>`).join('')}</select></div>` : ''}
           <div class="jam"><label class="lbl">Jam masuk</label><input name="jamMasuk" type="time" class="inp" value="${U.esc((r.jamMasuk || '').slice(0, 5))}"></div>
           <div class="jam"><label class="lbl">Jam pulang</label><input name="jamPulang" type="time" class="inp" value="${U.esc((r.jamPulang || '').slice(0, 5))}"></div>
           <div class="full"><label class="lbl">Keterangan</label><textarea name="ket" class="inp" maxlength="300" placeholder="Opsional">${U.esc(r.ket || '')}</textarea></div>
@@ -276,14 +294,24 @@
       f.querySelectorAll('.jam').forEach(el => el.classList.toggle('hidden', !show));
       if (!show) { f.jamMasuk.value = ''; f.jamPulang.value = ''; }
     };
+    // Shift terpilih: yang tercatat → default karyawan
+    if (f.shift) {
+      const defShift = () => (S.karyawan.find(k => k.id === (edit ? r.karyawanId : f.karyawanId.value)) || {}).shift || 'S1';
+      f.shift.value = r.shiftKode || defShift();
+      if (!edit) f.karyawanId.addEventListener('change', () => { f.shift.value = defShift(); autoStatus(); });
+    }
     const autoStatus = () => {
-      // Sarankan Hadir/Terlambat otomatis dari jam masuk
+      // Sarankan Hadir/Terlambat otomatis dari jam masuk & jam shift
       if (!S.settings || !['Hadir', 'Terlambat'].includes(f.status.value) || !f.jamMasuk.value) return;
-      const late = U.toMin(f.jamMasuk.value) - U.toMin(S.settings.jam_masuk) > Number(S.settings.toleransi_menit);
-      f.status.value = late ? 'Terlambat' : 'Hadir';
+      const sh = f.shift ? shiftCari(f.shift.value) : { masuk: S.settings.jam_masuk, pulang: S.settings.jam_pulang, tol: Number(S.settings.toleransi_menit) };
+      const jm = U.toMin(f.jamMasuk.value), lintas = U.toMin(sh.pulang) <= U.toMin(sh.masuk);
+      let d = jm - U.toMin(sh.masuk);
+      if (d < 0 && lintas && jm < U.toMin(sh.pulang)) d += 1440;
+      f.status.value = d > Number(sh.tol) ? 'Terlambat' : 'Hadir';
     };
     f.status.addEventListener('change', toggleJam);
     f.jamMasuk.addEventListener('change', autoStatus);
+    if (f.shift) f.shift.addEventListener('change', autoStatus);
     toggleJam();
     ensureSettings();
 
@@ -299,7 +327,8 @@
           status: f.status.value,
           jamMasuk: f.jamMasuk.value,
           jamPulang: f.jamPulang.value,
-          ket: f.ket.value.trim()
+          ket: f.ket.value.trim(),
+          shift: f.shift ? f.shift.value : ''
         });
         closeModal();
         U.toast('Absensi disimpan', 'ok');
@@ -550,6 +579,127 @@
     }
   }
 
+  /* ================= JADWAL SHIFT ================= */
+  const J = { dari: null, data: null, ubah: new Map() }; // kunci "tgl|id" → kode ('' = kembali ke default)
+  const senin = iso => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d)); t.setUTCDate(d - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
+  const geser = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const tglPendek = iso => { const [y, m, d] = iso.split('-').map(Number); return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))); };
+  const hariPendek = iso => { const [y, m, d] = iso.split('-').map(Number); return new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))); };
+
+  $('jPrev')?.addEventListener('click', () => pindahMinggu(-7));
+  $('jNext')?.addEventListener('click', () => pindahMinggu(7));
+  $('jNow')?.addEventListener('click', () => pindahMinggu(0, true));
+  $('jSave')?.addEventListener('click', simpanJadwal);
+  $('jCopy')?.addEventListener('click', salinMingguLalu);
+
+  function pindahMinggu(n, kini) {
+    if (J.ubah.size && !confirm('Perubahan jadwal belum disimpan. Pindah minggu?')) return;
+    J.dari = kini ? senin(today()) : geser(J.dari, n);
+    loadJadwal();
+  }
+
+  async function loadJadwal() {
+    if (!J.dari) J.dari = senin(today());
+    J.ubah.clear();
+    $('jLabel').textContent = `${tglPendek(J.dari)} – ${tglPendek(geser(J.dari, 6))} ${J.dari.slice(0, 4)}`;
+    $('jBody').innerHTML = '<tr><td class="loading-row"><span class="spinner"></span></td></tr>';
+    try {
+      J.data = await adm('jadwal', { dari: J.dari, hari: 7 });
+      renderJadwal();
+    } catch (e) {
+      $('jBody').innerHTML = `<tr><td class="empty">${U.esc(e.message)}</td></tr>`;
+    }
+  }
+
+  function efektif(k, tgl) {
+    const key = tgl + '|' + k.id;
+    if (J.ubah.has(key)) return J.ubah.get(key) || k.shift;
+    const o = J.data.override.find(x => x.tanggal === tgl && x.karyawanId === k.id);
+    return o ? o.shift : k.shift;
+  }
+
+  function renderJadwal() {
+    const d = J.data;
+    $('jOff').classList.toggle('hidden', d.shift_aktif);
+    $('jCard').classList.toggle('hidden', !d.shift_aktif);
+    ['jPrev', 'jNext', 'jNow', 'jCopy'].forEach(id => { $(id).disabled = !d.shift_aktif; });
+    if (!d.shift_aktif) return;
+    const sh = d.shifts;
+    $('jLg1').textContent = `${sh[0].nama} ${sh[0].masuk}–${sh[0].pulang}`;
+    $('jLg2').textContent = `${sh[1].nama} ${sh[1].masuk}–${sh[1].pulang}`;
+    const hari = today();
+    $('jHead').innerHTML = `<tr><th>Karyawan</th><th>Default</th>${d.tanggal.map(t => `<th class="jd${t === hari ? ' today' : ''}">${hariPendek(t)}<br><span>${tglPendek(t)}</span></th>`).join('')}</tr>`;
+    if (!d.karyawan.length) { $('jBody').innerHTML = `<tr><td colspan="${d.tanggal.length + 2}" class="empty">Belum ada karyawan aktif.</td></tr>`; return; }
+    $('jBody').innerHTML = d.karyawan.map(k => `<tr>
+      <td><b>${U.esc(k.nama)}</b><span class="sub">${U.esc(k.id)}</span></td>
+      <td>${(s => chip(s.kode, s.nama, s.masuk, s.pulang))(sh.find(x => x.kode === k.shift) || sh[0])}</td>
+      ${d.tanggal.map(t => {
+        const v = efektif(k, t);
+        return `<td class="jd"><select class="j-sel s-${v}${v !== k.shift ? ' ov' : ''}" data-k="${U.esc(k.id)}" data-t="${t}">
+          ${sh.map(x => `<option value="${x.kode}" ${x.kode === v ? 'selected' : ''}>${U.esc(x.nama)}</option>`).join('')}</select></td>`;
+      }).join('')}
+    </tr>`).join('');
+    infoJadwal();
+  }
+
+  function infoJadwal() {
+    const n = J.ubah.size;
+    $('jSave').disabled = !n;
+    const nOv = J.data.override.length;
+    $('jInfo').textContent = n ? `${n} perubahan belum disimpan.` : `${nOv} pengecualian shift minggu ini. Ubah sel lalu klik Simpan Jadwal.`;
+  }
+
+  $('jBody')?.addEventListener('change', e => {
+    const sel = e.target.closest('.j-sel');
+    if (!sel) return;
+    const k = J.data.karyawan.find(x => x.id === sel.dataset.k);
+    const key = sel.dataset.t + '|' + k.id;
+    const asal = (J.data.override.find(x => x.tanggal === sel.dataset.t && x.karyawanId === k.id) || {}).shift || k.shift;
+    if (sel.value === asal) J.ubah.delete(key); else J.ubah.set(key, sel.value === k.shift ? '' : sel.value);
+    sel.className = `j-sel s-${sel.value}${sel.value !== k.shift ? ' ov' : ''}`;
+    infoJadwal();
+  });
+
+  async function salinMingguLalu() {
+    const btn = $('jCopy');
+    btn.disabled = true;
+    try {
+      const prev = await adm('jadwal', { dari: geser(J.dari, -7), hari: 7 });
+      let n = 0;
+      J.data.karyawan.forEach(k => J.data.tanggal.forEach((t, i) => {
+        const tp = prev.tanggal[i];
+        const o = prev.override.find(x => x.tanggal === tp && x.karyawanId === k.id);
+        const target = o ? o.shift : k.shift;
+        if (target !== efektif(k, t)) {
+          const asal = (J.data.override.find(x => x.tanggal === t && x.karyawanId === k.id) || {}).shift || k.shift;
+          const key = t + '|' + k.id;
+          if (target === asal) J.ubah.delete(key); else J.ubah.set(key, target === k.shift ? '' : target);
+          n++;
+        }
+      }));
+      renderJadwal();
+      U.toast(n ? `${n} sel disalin dari minggu lalu. Klik Simpan Jadwal.` : 'Jadwal sudah sama dengan minggu lalu', n ? 'ok' : '');
+    } catch (e) { U.toast(e.message, 'err'); }
+    finally { btn.disabled = false; }
+  }
+
+  async function simpanJadwal() {
+    const items = [...J.ubah].map(([key, shift]) => { const [tanggal, karyawanId] = key.split('|'); return { tanggal, karyawanId, shift }; });
+    if (!items.length) return;
+    const btn = $('jSave');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Menyimpan…';
+    try {
+      await API.post('simpanJadwal', { token: S.token, items });
+      U.toast(`Jadwal disimpan (${items.length} perubahan)`, 'ok');
+      await loadJadwal();
+    } catch (e) {
+      if (e.message === 'SESI_HABIS') { logoutLocal(); return; }
+      U.toast(e.message, 'err');
+      btn.disabled = false;
+    } finally { btn.textContent = 'Simpan Jadwal'; infoJadwal(); }
+  }
+  window.addEventListener('beforeunload', e => { if (J.ubah.size) { e.preventDefault(); e.returnValue = ''; } });
+
   /* ================= KARYAWAN ================= */
   async function loadKaryawan(silent) {
     try {
@@ -574,9 +724,10 @@
       <td>${U.esc(k.nama)}</td>
       <td>${U.esc(k.jabatan) || '<span class="muted">—</span>'}</td>
       <td>${U.esc(k.divisi) || '<span class="muted">—</span>'}</td>
+      <td>${shiftOn() ? (s => chip(s.kode, s.nama, s.masuk, s.pulang))(shiftCari(k.shift || 'S1')) : '<span class="muted">—</span>'}</td>
       <td>${k.status === 'Aktif' ? '<span class="badge b-ok">Aktif</span>' : '<span class="badge b-none">Nonaktif</span>'}</td>
       <td class="act"><button class="btn btn-ghost btn-sm" data-edit="${U.esc(k.id)}">Edit</button><button class="btn btn-danger btn-sm" data-del="${U.esc(k.id)}">Hapus</button></td>
-    </tr>`).join('') : `<tr><td colspan="6" class="empty">${S.karyawan.length ? 'Tidak ada yang cocok.' : 'Belum ada karyawan. Klik “+ Tambah Karyawan”.'}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="7" class="empty">${S.karyawan.length ? 'Tidak ada yang cocok.' : 'Belum ada karyawan. Klik “+ Tambah Karyawan”.'}</td></tr>`;
   }
 
   $('kBody')?.addEventListener('click', async e => {
@@ -606,6 +757,8 @@
           <div class="full"><label class="lbl">Nama lengkap</label><input name="nama" class="inp" value="${U.esc(k.nama || '')}" required></div>
           <div><label class="lbl">Jabatan</label><input name="jabatan" class="inp" value="${U.esc(k.jabatan || '')}"></div>
           <div><label class="lbl">Divisi</label><input name="divisi" class="inp" value="${U.esc(k.divisi || '')}"></div>
+          ${shiftOn() ? `<div class="full"><label class="lbl">Shift default</label><select name="shift" class="inp">${shiftList().map(x => `<option value="${x.kode}" ${x.kode === (k.shift || 'S1') ? 'selected' : ''}>${U.esc(x.nama)} (${x.masuk}–${x.pulang})</option>`).join('')}</select>
+            <div class="hint">Pergantian shift pada tanggal tertentu diatur di menu Jadwal Shift.</div></div>` : ''}
           <div class="full"><label class="lbl">PIN absen ${edit ? '' : '*'}</label>
             <input name="pin" class="inp" inputmode="numeric" maxlength="6" ${edit ? 'placeholder="Kosongkan jika tidak diubah"' : 'required placeholder="4–6 digit angka"'}>
             <div class="hint">Berikan PIN ini kepada karyawan. PIN disimpan terenkripsi (hash) dan tidak bisa dilihat lagi.</div></div>
@@ -635,7 +788,8 @@
           mode: edit ? 'edit' : 'baru',
           id: edit ? k.id : f.kid.value.trim(),
           nama: f.nama.value.trim(), jabatan: f.jabatan.value.trim(), divisi: f.divisi.value.trim(),
-          status: f.status.value, pin
+          status: f.status.value, pin,
+          shift: f.shift ? f.shift.value : undefined
         });
         closeModal();
         U.toast(edit ? 'Data karyawan diperbarui' : `Karyawan ditambahkan dengan ID ${res.id}${pin ? ' · PIN ' + pin : ''}`, 'ok');
@@ -668,10 +822,23 @@
       $('s_lap').value = s.wajib_laporan === 'ya' ? 'ya' : 'tidak';
       $('s_laphari').value = s.laporan_edit_hari;
       $('s_luar').value = s.luar_radius === 'tolak' ? 'tolak' : 'konfirmasi';
+      $('s_shiftOn').value = s.shift_aktif === 'ya' ? 'ya' : 'tidak';
+      (s.shifts || []).forEach((x, i) => {
+        $(`sh${i + 1}_nama`).value = x.nama; $(`sh${i + 1}_masuk`).value = x.masuk;
+        $(`sh${i + 1}_pulang`).value = x.pulang; $(`sh${i + 1}_tol`).value = x.tol;
+      });
+      modeJam();
       $('s_pw').value = $('s_pw2').value = '';
       renderPantauStatus(s);
     } catch (e) { U.toast(e.message, 'err'); }
   }
+
+  function modeJam() {
+    const on = $('s_shiftOn').value === 'ya';
+    $('jamShift').classList.toggle('hidden', !on);
+    $('jamUmum').classList.toggle('hidden', on);
+  }
+  $('s_shiftOn')?.addEventListener('change', modeJam);
 
   function renderPantauStatus(s) {
     const el = $('pantauStatus');
@@ -715,6 +882,9 @@
         wajib_foto: $('s_foto').value, akurasi_maks: $('s_acc').value,
         wajib_laporan: $('s_lap').value, laporan_edit_hari: $('s_laphari').value,
         luar_radius: $('s_luar').value,
+        shift_aktif: $('s_shiftOn').value,
+        shifts: JSON.stringify([1, 2].map(i => ({ nama: $(`sh${i}_nama`).value.trim(), masuk: $(`sh${i}_masuk`).value,
+          pulang: $(`sh${i}_pulang`).value, tol: $(`sh${i}_tol`).value }))),
         password_baru: pw,
         pantau_password_baru: pnon ? '' : ppw,
         pantau_nonaktif: pnon ? 'ya' : ''

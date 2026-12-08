@@ -195,7 +195,7 @@
     $('scoreTitle').textContent = pct === null ? 'Belum ada data kehadiran'
       : pct >= 95 ? 'Sangat disiplin' : pct >= 85 ? 'Disiplin' : pct >= 70 ? 'Perlu ditingkatkan' : 'Sering terlambat';
     $('scoreSub').textContent = dasar
-      ? `${r.tepat} dari ${dasar} hari masuk tepat waktu · jam masuk ${d.jam_masuk} (toleransi ${d.toleransi_menit} mnt)`
+      ? `${r.tepat} dari ${dasar} hari masuk tepat waktu${d.shift_aktif ? '' : ` · jam masuk ${d.jam_masuk} (toleransi ${d.toleransi_menit} mnt)`}`
       : `Jam masuk ${d.jam_masuk} · jam pulang ${d.jam_pulang}`;
 
     // Statistik
@@ -211,9 +211,25 @@
     if (r.lupaPulang) st.push(['Lupa absen pulang', r.lupaPulang, 'hari', 's-bad']);
     $('stats').innerHTML = st.map(([l, v, s, c]) => `<div class="stat ${c}"><span>${l}</span><b>${U.esc(v)}</b><small>${U.esc(s)}</small></div>`).join('');
 
+    renderJadwal(d);
     renderKalender(d);
     renderTren(d);
     renderRiwayat(d);
+  }
+
+  function renderJadwal(d) {
+    const ada = d.shift_aktif && d.jadwal && d.jadwal.length;
+    $('jadwalCard').classList.toggle('hidden', !ada);
+    if (!ada) return;
+    const hr = iso => { const [y, m, dd] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, dd));
+      return [new Intl.DateTimeFormat('id-ID', { weekday: 'short', timeZone: 'UTC' }).format(t), dd]; };
+    $('jadwalSaya').innerHTML = d.jadwal.map(j => {
+      const [h, dd] = hr(j.tanggal);
+      return `<div class="s-${U.esc(j.kode)}${j.tanggal === d.hari_ini ? ' today' : ''}${j.ubah ? ' ov' : ''}" title="${U.esc(j.nama)} ${U.esc(j.masuk)}–${U.esc(j.pulang)}${j.ubah ? ' (diubah admin)' : ''}">
+        ${U.esc(h)} ${dd}<b>${U.esc(j.nama)}</b>${U.esc(j.masuk)}–${U.esc(j.pulang)}</div>`;
+    }).join('');
+    const ubah = d.jadwal.filter(j => j.ubah).length;
+    $('jadwalInfo').textContent = ubah ? `7 hari ke depan · ${ubah} hari diubah admin` : '7 hari ke depan';
   }
 
   function warna(rec) {
@@ -268,7 +284,7 @@
         <div class="riw-date"><b>${+r.tanggal.slice(8)}</b><span>${U.fmtTgl(r.tanggal).split(',')[0]}</span></div>
         <div class="riw-main">
           <div>${U.badge(r.status)}${r.telat ? ` <span class="riw-late">+${U.menit(r.telat)}</span>` : ''}${U.verif(r)}</div>
-          <div class="riw-time">${r.jamMasuk ? `${U.hm(r.jamMasuk)} – ${U.hm(r.jamPulang)}` : (r.ket ? U.esc(r.ket) : '—')}</div>
+          <div class="riw-time">${r.jamMasuk ? `${U.hm(r.jamMasuk)} – ${U.hm(r.jamPulang)}` : (r.ket ? U.esc(r.ket) : '—')}${r.shiftNama ? ` <span class="shift-chip s-${U.esc(r.shiftKode)}">${U.esc(r.shiftNama)}</span>` : ''}</div>
         </div>
         <div class="riw-side">${r.jamMasuk ? U.durasi(r.jamMasuk, r.jamPulang) : ''}${lap ? `<small>${lap.items.length} pekerjaan</small>` : ''}${nFoto ? `<small>${nFoto} foto</small>` : ''}</div>
       </button>`;

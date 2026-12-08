@@ -62,6 +62,16 @@ Karyawan hanya bisa melihat data & foto miliknya. Sesi berlaku 6 jam; karyawan y
 - Admin mengaktifkan/mengganti/menonaktifkan di **Pengaturan → Panel Pantau**. Mengganti atau menonaktifkan password langsung mengeluarkan semua sesi Panel Pantau.
 - Password Panel Pantau harus berbeda dari password admin.
 
+## Shift kerja (2 shift)
+
+**Pengaturan → Jam Kerja → Mode jam kerja: 2 shift.** Atur nama, jam masuk, jam pulang, dan toleransi masing-masing shift. Mode "satu jam kerja" tetap tersedia; definisi shift tetap tersimpan saat dinonaktifkan.
+
+- **Shift default** per karyawan diatur di menu **Karyawan** (Tambah/Edit).
+- **Jadwal Shift** (menu admin): grid mingguan karyawan × hari untuk mengganti shift pada tanggal tertentu (rotasi). Sel bergaris oranye = berbeda dari default. Ada tombol **Salin minggu lalu**. Disimpan di sheet **Jadwal** (hanya pengecualian).
+- Terlambat / pulang awal / durasi dihitung dari shift karyawan pada hari itu. Shift yang tercatat disimpan di setiap baris absensi, jadi riwayat tidak berubah bila jam shift diubah kemudian.
+- **Shift lintas tengah malam** (mis. 22:00–06:00): absen pulang setelah 00:00 masuk ke catatan tanggal mulai shift; datang setelah 00:00 untuk shift malam kemarin dihitung terlambat pada tanggal tersebut; laporan kerja ikut tanggal shift.
+- Halaman absen menampilkan shift & jam karyawan yang dipilih; Performa Saya menampilkan jadwal shift 7 hari ke depan; Dashboard menampilkan shift tiap karyawan ("Shift belum mulai" bila belum jamnya); Excel/PDF memuat kolom Shift.
+
 ## Absen di luar radius (konfirmasi admin)
 
 Pengaturan **Absen di luar radius** (Pengaturan → Lokasi Kantor):

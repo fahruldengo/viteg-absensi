@@ -383,3 +383,32 @@ td.act .btn + .btn { margin-left: 4px; }
 .tab .cnt { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--late); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 .stat.konf-link { cursor: pointer; box-shadow: 0 0 0 2px var(--late-soft), var(--shadow); }
 .stat.konf-link:hover { transform: translateY(-1px); }
+
+/* ---------- Shift kerja ---------- */
+.shift-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; margin-top: 3px; }
+td .shift-chip { display: inline-block; }
+.shift-chip.s-S1 { background: #e2f1ee; color: #0e6b60; }
+.shift-chip.s-S2 { background: #e6e6fb; color: #2b2a9a; }
+.shift-set { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.shift-row { display: grid; grid-template-columns: 34px 1.4fr 1fr 1fr 0.9fr; gap: 8px; align-items: center; }
+.shift-row .shift-chip { text-align: center; padding: 6px 0; font-size: 13px; margin: 0; }
+.shift-head span { font-size: 11px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+.jadwal-tbl th.jd, .jadwal-tbl td.jd { text-align: center; padding: 8px 6px; min-width: 92px; }
+.jadwal-tbl th.jd span { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.jadwal-tbl th.jd.today { color: var(--accent); }
+.j-sel { font: inherit; font-size: 13px; font-weight: 700; border: 1.5px solid transparent; border-radius: 8px; padding: 6px 4px; width: 100%; cursor: pointer; text-align: center; }
+.j-sel.s-S1 { background: #e2f1ee; color: #0e6b60; }
+.j-sel.s-S2 { background: #e6e6fb; color: #2b2a9a; }
+.j-sel.ov { border-color: var(--late); box-shadow: inset 0 0 0 1px var(--late); }
+.lg-s1 { background: #e2f1ee; outline: 1px solid #0e6b60; outline-offset: -1px; }
+.lg-s2 { background: #e6e6fb; outline: 1px solid #2b2a9a; outline-offset: -1px; }
+.lg-ov { background: #fff; outline: 2px solid var(--late); outline-offset: -2px; }
+.jadwal-saya { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.jadwal-saya div { border-radius: 10px; padding: 8px 4px; text-align: center; font-size: 11px; line-height: 1.35; }
+.jadwal-saya div b { display: block; font-size: 12px; }
+.jadwal-saya .s-S1 { background: #e2f1ee; color: #0e6b60; }
+.jadwal-saya .s-S2 { background: #e6e6fb; color: #2b2a9a; }
+.jadwal-saya .today { box-shadow: inset 0 0 0 2px var(--ink); }
+.jadwal-saya .ov { box-shadow: inset 0 0 0 2px var(--late); }
+.jadwal-saya .today.ov { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--late); }
+@media (max-width: 640px) { .shift-row { grid-template-columns: 28px 1fr 1fr; } .shift-row .shift-chip { grid-row: span 2; } .shift-head { display: none; } .jadwal-saya { gap: 4px; } .jadwal-saya div { padding: 6px 2px; font-size: 10px; } }

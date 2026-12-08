@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261130a">
+  <link rel="stylesheet" href="style.css?v=20261208a">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
       <button class="tab" data-tab="absensi">Data Absensi</button>
       <button class="tab" data-tab="laporan">Laporan Kerja</button>
       <button class="tab" data-tab="karyawan">Karyawan</button>
+      <button class="tab" data-tab="jadwal">Jadwal Shift</button>
       <button class="tab" data-tab="pengaturan">Pengaturan</button>
     </nav>
 
@@ -145,11 +146,33 @@
         <div class="table-card">
           <div class="table-scroll">
             <table>
-              <thead><tr><th>ID</th><th>Nama</th><th>Jabatan</th><th>Divisi</th><th>Status</th><th></th></tr></thead>
-              <tbody id="kBody"><tr><td colspan="6" class="loading-row">Memuat…</td></tr></tbody>
+              <thead><tr><th>ID</th><th>Nama</th><th>Jabatan</th><th>Divisi</th><th>Shift</th><th>Status</th><th></th></tr></thead>
+              <tbody id="kBody"><tr><td colspan="7" class="loading-row">Memuat…</td></tr></tbody>
             </table>
           </div>
         </div>
+      </section>
+
+      <!-- JADWAL SHIFT -->
+      <section id="tab-jadwal" class="tab-pane hidden">
+        <div class="sec-head">
+          <div><h2>Jadwal Shift</h2><p id="jInfo">Atur shift karyawan per tanggal (rotasi).</p></div>
+          <div class="toolbar">
+            <button class="btn btn-ghost btn-sm" id="jPrev" aria-label="Minggu sebelumnya">‹</button>
+            <b id="jLabel" style="min-width:170px;text-align:center">—</b>
+            <button class="btn btn-ghost btn-sm" id="jNext" aria-label="Minggu berikutnya">›</button>
+            <button class="btn btn-ghost btn-sm" id="jNow">Minggu ini</button>
+            <button class="btn btn-ghost btn-sm" id="jCopy">Salin minggu lalu</button>
+            <button class="btn btn-primary btn-sm" id="jSave" disabled>Simpan Jadwal</button>
+          </div>
+        </div>
+        <div id="jOff" class="notice hidden">Mode 2 shift belum aktif. Aktifkan di <b>Pengaturan → Jam Kerja</b>.</div>
+        <div class="table-card" id="jCard">
+          <div class="table-scroll">
+            <table class="jadwal-tbl"><thead id="jHead"></thead><tbody id="jBody"><tr><td class="loading-row">Memuat…</td></tr></tbody></table>
+          </div>
+        </div>
+        <div class="legend" style="margin-top:10px"><span><i class="lg-s1"></i><span id="jLg1">Shift 1</span></span><span><i class="lg-s2"></i><span id="jLg2">Shift 2</span></span><span><i class="lg-ov"></i>Berbeda dari shift default karyawan</span></div>
       </section>
 
       <!-- PENGATURAN -->
@@ -161,7 +184,17 @@
           <input id="s_nama" class="inp" required>
 
           <h3>Jam Kerja</h3>
-          <div class="form-grid">
+          <label class="lbl" for="s_shiftOn">Mode jam kerja</label>
+          <select id="s_shiftOn" class="inp"><option value="tidak">Satu jam kerja untuk semua karyawan</option><option value="ya">2 shift (jam kerja per shift)</option></select>
+          <div id="jamShift" class="hidden">
+            <div class="shift-set">
+              <div class="shift-row shift-head"><span></span><span>Nama shift</span><span>Masuk</span><span>Pulang</span><span>Toleransi (mnt)</span></div>
+              <div class="shift-row"><b class="shift-chip s-S1">1</b><input id="sh1_nama" class="inp" maxlength="30" placeholder="Pagi"><input id="sh1_masuk" type="time" class="inp"><input id="sh1_pulang" type="time" class="inp"><input id="sh1_tol" type="number" min="0" max="240" class="inp"></div>
+              <div class="shift-row"><b class="shift-chip s-S2">2</b><input id="sh2_nama" class="inp" maxlength="30" placeholder="Siang"><input id="sh2_masuk" type="time" class="inp"><input id="sh2_pulang" type="time" class="inp"><input id="sh2_tol" type="number" min="0" max="240" class="inp"></div>
+            </div>
+            <div class="hint">Shift default diatur per karyawan (menu Karyawan); pergantian per tanggal di menu <b>Jadwal Shift</b>. Jam pulang lebih kecil dari jam masuk (mis. 22:00–06:00) = shift melewati tengah malam.</div>
+          </div>
+          <div class="form-grid" id="jamUmum">
             <div><label class="lbl" for="s_masuk">Jam masuk</label><input id="s_masuk" type="time" class="inp" required></div>
             <div><label class="lbl" for="s_pulang">Jam pulang</label><input id="s_pulang" type="time" class="inp" required></div>
             <div class="full"><label class="lbl" for="s_tol">Toleransi keterlambatan (menit)</label><input id="s_tol" type="number" min="0" max="240" class="inp" required>
@@ -221,9 +254,9 @@
   <div id="modalWrap" class="overlay hidden"><div class="modal" id="modal"></div></div>
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261130a"></script>
-  <script src="api.js?v=20261130a"></script>
-  <script src="export.js?v=20261130a"></script>
-  <script src="admin.js?v=20261130a"></script>
+  <script src="config.js?v=20261208a"></script>
+  <script src="api.js?v=20261208a"></script>
+  <script src="export.js?v=20261208a"></script>
+  <script src="admin.js?v=20261208a"></script>
 </body>
 </html>

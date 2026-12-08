@@ -19,16 +19,18 @@
 
 const TZ = 'Asia/Makassar'; // WITA. Samakan dengan TIMEZONE di config.js
 
-const SH = { K: 'Karyawan', A: 'Absensi', P: 'Pengaturan', L: 'Laporan' };
+const SH = { K: 'Karyawan', A: 'Absensi', P: 'Pengaturan', L: 'Laporan', J: 'Jadwal' };
 
 const HEAD = {
-  Karyawan:   ['ID', 'Nama', 'Jabatan', 'Divisi', 'PIN_Hash', 'Status', 'Dibuat'],
+  Karyawan:   ['ID', 'Nama', 'Jabatan', 'Divisi', 'PIN_Hash', 'Status', 'Dibuat', 'Shift'],
   Absensi:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'JamMasuk', 'JamPulang', 'Status',
                'TelatMenit', 'LokasiMasuk', 'LokasiPulang', 'JarakMasuk', 'Keterangan', 'Diubah',
                'FotoMasuk', 'FotoPulang', 'AlamatMasuk', 'AlamatPulang',
-               'JarakPulang', 'AlasanMasuk', 'AlasanPulang', 'VerifMasuk', 'VerifPulang', 'VerifCatatan', 'VerifOleh'],
+               'JarakPulang', 'AlasanMasuk', 'AlasanPulang', 'VerifMasuk', 'VerifPulang', 'VerifCatatan', 'VerifOleh',
+               'ShiftKode', 'ShiftNama', 'ShiftMasuk', 'ShiftPulang'],
   Pengaturan: ['Key', 'Value'],
-  Laporan:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'Item', 'Catatan', 'Dibuat', 'Diubah']
+  Laporan:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'Item', 'Catatan', 'Dibuat', 'Diubah'],
+  Jadwal:     ['Tanggal', 'KaryawanID', 'Shift', 'Diubah'] // pengecualian shift per tanggal (rotasi)
 };
 
 const DEF = {
@@ -43,7 +45,9 @@ const DEF = {
   akurasi_maks: '100', // meter; 0 = tidak dicek
   wajib_laporan: 'tidak',   // ya = laporan kerja wajib saat absen pulang
   laporan_edit_hari: '3',   // karyawan bisa isi/ubah laporan hari ini + 2 hari sebelumnya
-  luar_radius: 'konfirmasi' // konfirmasi = boleh absen di luar radius dgn alasan, menunggu persetujuan admin; tolak = ditolak
+  luar_radius: 'konfirmasi', // konfirmasi = boleh absen di luar radius dgn alasan, menunggu persetujuan admin; tolak = ditolak
+  shift_aktif: 'tidak',      // ya = jam kerja per shift (S1/S2), tidak = jam_masuk/jam_pulang di atas
+  shifts: '[{"kode":"S1","nama":"Pagi","masuk":"08:00","pulang":"16:00","tol":15},{"kode":"S2","nama":"Siang","masuk":"15:00","pulang":"23:00","tol":15}]'
 };
 
 const LAPORAN_STATUS = ['Selesai', 'Proses', 'Kendala'];
@@ -106,6 +110,8 @@ const ADMIN = {
   laporan: listLaporan_,
   menunggu: menunggu_,
   verifikasi: verifikasi_,
+  jadwal: jadwal_,
+  simpanJadwal: simpanJadwal_,
   settings: getSettings_,
   saveSettings: saveSettings_
 };
@@ -158,6 +164,8 @@ function info_() {
     akurasi_maks: Number(st.akurasi_maks) || 0,
     wajib_laporan: st.wajib_laporan === 'ya',
     luar_radius: st.luar_radius === 'tolak' ? 'tolak' : 'konfirmasi',
+    shift_aktif: shiftAktif_(st),
+    shifts: shiftAktif_(st) ? daftarShift_(st) : [],
     server_ms: Date.now(),
     tanggal: today_(),
     karyawan: rows_(SH.K)
@@ -168,16 +176,22 @@ function info_() {
 }
 
 function status_(p) {
-  const tgl = today_();
-  const rec = rows_(SH.A).find(r => r.Tanggal === tgl && r.KaryawanID === p.id);
-  if (!rec) return null;
-  const lap = getLaporan_(tgl, p.id);
+  const st = settings_();
+  const k = rows_(SH.K).find(r => r.ID === p.id);
+  if (!k) return { rec: null, shift: null };
+  const aktif = recAktif_(k, st, nowTime_());
+  const rec = aktif.rec;
+  const sh = rec && rec.ShiftMasuk ? shiftRec_(rec, st) : aktif.shift;
+  const out = { tanggal: aktif.tgl, shift: { nama: sh.nama, masuk: sh.masuk, pulang: sh.pulang, tol: sh.tol }, rec: null };
+  if (!rec) return out;
+  const lap = getLaporan_(rec.Tanggal, p.id);
   // Halaman absen bersifat publik: hanya kirim yang dibutuhkan (tanpa alamat, koordinat, foto, alasan)
-  return {
+  out.rec = {
     jamMasuk: rec.JamMasuk, jamPulang: rec.JamPulang, status: rec.Status,
     verifMasuk: rec.VerifMasuk || '', verifPulang: rec.VerifPulang || '',
     laporanCount: lap ? lap.items.length : 0
   };
+  return out;
 }
 
 function absen_(p) {
@@ -189,8 +203,10 @@ function absen_(p) {
     if (p.tipe !== 'masuk' && p.tipe !== 'pulang') throw new Error('Tipe absen tidak valid');
 
     const st = settings_();
-    const tgl = today_();
     const jam = nowTime_();
+    // Tanggal catatan mengikuti shift: shift lintas tengah malam yang dimulai kemarin tetap tercatat kemarin
+    const aktif = recAktif_(k, st, jam, p.tipe);
+    const tgl = aktif.tgl;
     const lat = parseFloat(p.lat), lng = parseFloat(p.lng), acc = parseFloat(p.acc);
     const hasLoc = isFinite(lat) && isFinite(lng);
     const rad = Number(st.radius_meter) || 0;
@@ -222,15 +238,16 @@ function absen_(p) {
       if (!foto) throw new Error('LUAR_RADIUS: Foto lokasi wajib untuk absen di luar area kantor.');
     }
     const lok = hasLoc ? lat.toFixed(6) + ',' + lng.toFixed(6) : '';
-    const rec = rows_(SH.A).find(r => r.Tanggal === tgl && r.KaryawanID === k.ID);
+    const rec = aktif.rec;
 
     if (p.tipe === 'masuk') {
       if (rec && rec.VerifMasuk === 'Ditolak') throw new Error('Absen masuk Anda hari ini ditolak admin' + (rec.VerifCatatan ? ' (' + rec.VerifCatatan + ')' : '') + '. Hari ini tercatat ' + rec.Status + '. Hubungi admin.');
       if (rec && rec.JamMasuk) throw new Error('Anda sudah absen masuk hari ini pukul ' + rec.JamMasuk.slice(0, 5));
       if (rec && !STATUS_HADIR.includes(rec.Status)) throw new Error('Hari ini Anda tercatat ' + rec.Status + '. Hubungi admin.');
       const fotoId = foto ? simpanFoto_(foto, tgl, k, 'masuk', jam) : '';
-      const telat = Math.max(0, toMin_(jam) - toMin_(st.jam_masuk));
-      const terlambat = telat > (Number(st.toleransi_menit) || 0);
+      const sh = aktif.shift;
+      const telat = telat_(jam, sh);
+      const terlambat = telat > sh.tol;
       const obj = {
         ID: rec ? rec.ID : newId_(),
         Tanggal: tgl, KaryawanID: k.ID, Nama: k.Nama,
@@ -243,14 +260,17 @@ function absen_(p) {
         FotoMasuk: fotoId, FotoPulang: '',
         AlamatMasuk: hasLoc ? alamat_(lat, lng) : '', AlamatPulang: '',
         JarakPulang: '', AlasanMasuk: luar ? alasan : '', AlasanPulang: '',
-        VerifMasuk: luar ? 'Menunggu' : '', VerifPulang: '', VerifCatatan: '', VerifOleh: ''
+        VerifMasuk: luar ? 'Menunggu' : '', VerifPulang: '', VerifCatatan: '', VerifOleh: '',
+        ShiftKode: sh.kode, ShiftNama: sh.nama, ShiftMasuk: sh.masuk, ShiftPulang: sh.pulang
       };
       writeObj_(SH.A, obj, rec ? rec._row : null);
-      return { tipe: 'masuk', nama: k.Nama, jam: jam, status: obj.Status, telat: Number(obj.TelatMenit), menunggu: !!luar, jarak: jarak };
+      return { tipe: 'masuk', nama: k.Nama, jam: jam, status: obj.Status, telat: Number(obj.TelatMenit), menunggu: !!luar, jarak: jarak,
+               shift: sh.nama, tanggal: tgl };
     }
 
     // pulang
     if (!rec || !rec.JamMasuk) throw new Error('Anda belum absen masuk hari ini');
+    const shR = shiftRec_(rec, st);
     if (rec.JamPulang) throw new Error('Anda sudah absen pulang pukul ' + rec.JamPulang.slice(0, 5));
     const itemBaru = cleanItems_(p.laporan, tgl);
     const lapAda = getLaporan_(tgl, k.ID);
@@ -272,8 +292,8 @@ function absen_(p) {
     }
     return {
       tipe: 'pulang', nama: k.Nama, jam: jam, status: rec.Status,
-      awal: toMin_(jam) < toMin_(st.jam_pulang),
-      durasi: toMin_(jam) - toMin_(rec.JamMasuk),
+      awal: pulangAwal_(rec.JamMasuk, jam, shR),
+      durasi: durasi_(rec.JamMasuk, jam),
       laporan: itemBaru.length,
       menunggu: !!luar, jarak: jarak
     };
@@ -349,9 +369,11 @@ function saya_(p, kid) {
     karyawan: pubK_(k),
     bulan: bulan,
     hari_ini: today_(),
-    jam_masuk: st.jam_masuk,
-    jam_pulang: st.jam_pulang,
-    toleransi_menit: Number(st.toleransi_menit) || 0,
+    jam_masuk: shiftUntuk_(k, today_(), st).masuk,
+    jam_pulang: shiftUntuk_(k, today_(), st).pulang,
+    toleransi_menit: shiftUntuk_(k, today_(), st).tol,
+    shift_aktif: shiftAktif_(st),
+    jadwal: jadwalKaryawan_(k, today_(), 7, st),
     ringkas: ringkas_(list, st),
     tren: tren,
     riwayat: list.map(pubAbs_),
@@ -376,8 +398,8 @@ function ringkas_(list, st) {
       if (a.JamMasuk) { sm += toMin_(a.JamMasuk); nm++; }
       if (a.JamPulang) {
         sp += toMin_(a.JamPulang); np++;
-        if (toMin_(a.JamPulang) < toMin_(st.jam_pulang)) r.pulangAwal++;
-        if (a.JamMasuk) { sd += toMin_(a.JamPulang) - toMin_(a.JamMasuk); nd++; }
+        if (a.JamMasuk && pulangAwal_(a.JamMasuk, a.JamPulang, shiftRec_(a, st))) r.pulangAwal++;
+        if (a.JamMasuk) { sd += durasi_(a.JamMasuk, a.JamPulang); nd++; }
       } else if (a.JamMasuk && a.Tanggal < today) r.lupaPulang++;
     }
     else if (a.Status === 'Izin') r.izin++;
@@ -569,6 +591,8 @@ function dashboard_(p) {
   const ks = rows_(SH.K).filter(k => k.Status === 'Aktif');
   const map = {};
   rows_(SH.A).filter(a => a.Tanggal === tgl).forEach(a => { map[a.KaryawanID] = a; });
+  const st = settings_();
+  const jd = jadwalMap_(tgl, tgl);
 
   const c = { total: ks.length, hadir: 0, terlambat: 0, pulang: 0, tidak: 0, alpa: 0, belum: 0,
               menunggu: rows_(SH.A).filter(isMenunggu_).length };
@@ -582,10 +606,12 @@ function dashboard_(p) {
       if (rec.jamPulang) c.pulang++;
     } else if (rec.status === 'Alpa') c.alpa++;
     else c.tidak++;
-    return { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, rec: rec };
-  }).sort((a, b) => a.nama.localeCompare(b.nama));
+    const sh = a && a.ShiftMasuk ? shiftRec_(a, st) : shiftUntuk_(k, tgl, st, jd);
+    return { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, rec: rec,
+             shift: shiftAktif_(st) ? { kode: sh.kode, nama: sh.nama, masuk: sh.masuk, pulang: sh.pulang } : null };
+  }).sort((a, b) => ((a.shift && a.shift.kode) || '').localeCompare((b.shift && b.shift.kode) || '') || a.nama.localeCompare(b.nama));
 
-  return { tanggal: tgl, hari_ini: today_(), ringkas: c, list: list };
+  return { tanggal: tgl, hari_ini: today_(), ringkas: c, list: list, shift_aktif: shiftAktif_(st) };
 }
 
 /* ---------- Konfirmasi absen di luar radius ---------- */
@@ -646,6 +672,7 @@ function saveKaryawan_(p) {
       const k = all.find(x => x.ID === p.id);
       if (!k) throw new Error('Karyawan tidak ditemukan');
       Object.assign(k, { Nama: nama, Jabatan: p.jabatan || '', Divisi: p.divisi || '', Status: status });
+      if (p.shift !== undefined) k.Shift = kodeShiftValid_(p.shift);
       if (p.pin) k.PIN_Hash = hash_(p.pin);
       writeObj_(SH.K, k, k._row);
       return pubK_(k);
@@ -661,7 +688,7 @@ function saveKaryawan_(p) {
       do { id = 'K' + ('00' + n).slice(-3); n++; } while (all.find(x => x.ID === id));
     }
     const k = { ID: id, Nama: nama, Jabatan: p.jabatan || '', Divisi: p.divisi || '',
-                PIN_Hash: hash_(p.pin), Status: status, Dibuat: stamp_() };
+                PIN_Hash: hash_(p.pin), Status: status, Dibuat: stamp_(), Shift: kodeShiftValid_(p.shift) };
     writeObj_(SH.K, k, null);
     return pubK_(k);
   });
@@ -703,14 +730,20 @@ function saveAbsensi_(p) {
     const hadir = STATUS_HADIR.includes(p.status);
     const jm = hadir ? normTime_(p.jamMasuk) : '';
     const jp = hadir ? normTime_(p.jamPulang) : '';
-    if (jm && jp && toMin_(jp) < toMin_(jm)) throw new Error('Jam pulang lebih awal dari jam masuk');
-    const telat = (p.status === 'Terlambat' && jm) ? Math.max(0, toMin_(jm) - toMin_(st.jam_masuk)) : 0;
+    // Shift: pilihan admin → shift yang tercatat → jadwal/default karyawan
+    let sh;
+    if (shiftAktif_(st) && p.shift) sh = cariShift_(kodeShiftValid_(p.shift), st);
+    else if (rec && rec.ShiftMasuk) sh = shiftRec_(rec, st);
+    else sh = shiftUntuk_(k, p.tanggal, st);
+    if (jm && jp && toMin_(jp) < toMin_(jm) && !lintas_(sh)) throw new Error('Jam pulang lebih awal dari jam masuk');
+    const telat = (p.status === 'Terlambat' && jm) ? telat_(jm, sh) : 0;
 
     const obj = Object.assign(rec || { ID: newId_(), LokasiMasuk: '', LokasiPulang: '', JarakMasuk: '' }, {
       Tanggal: p.tanggal, KaryawanID: k.ID, Nama: k.Nama,
       JamMasuk: jm, JamPulang: jp, Status: p.status, TelatMenit: String(telat),
       Keterangan: String(p.ket || '').slice(0, 300),
-      Diubah: stamp_() + ' (admin)'
+      Diubah: stamp_() + ' (admin)',
+      ShiftKode: sh.kode, ShiftNama: sh.nama, ShiftMasuk: sh.masuk, ShiftPulang: sh.pulang
     });
     writeObj_(SH.A, obj, rec ? rec._row : null);
     return pubAbs_(obj);
@@ -747,6 +780,8 @@ function getSettings_() {
   delete st.folder_foto_id;
   st.pantau_aktif = !!st.pantau_password_hash;
   delete st.pantau_password_hash;
+  st.shift_aktif = shiftAktif_(st) ? 'ya' : 'tidak';
+  st.shifts = daftarShift_(st);
   st.timezone = TZ;
   return st;
 }
@@ -782,6 +817,8 @@ function saveSettings_(p) {
     setSetting_('wajib_laporan', p.wajib_laporan === 'ya' || p.wajib_laporan === 'tidak' ? p.wajib_laporan : cur.wajib_laporan);
     setSetting_('laporan_edit_hari', lapHari);
     setSetting_('luar_radius', p.luar_radius === 'tolak' || p.luar_radius === 'konfirmasi' ? p.luar_radius : (cur.luar_radius || DEF.luar_radius));
+    if (p.shifts !== undefined && p.shifts !== '') setSetting_('shifts', JSON.stringify(validShifts_(p.shifts)));
+    if (p.shift_aktif === 'ya' || p.shift_aktif === 'tidak') setSetting_('shift_aktif', p.shift_aktif);
 
     if (p.password_baru) {
       if (String(p.password_baru).length < 6) throw new Error('Password baru minimal 6 karakter');
@@ -880,7 +917,7 @@ function setSetting_(key, val) {
 }
 
 function pubK_(k) {
-  return { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, status: k.Status, dibuat: k.Dibuat };
+  return { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, status: k.Status, dibuat: k.Dibuat, shift: k.Shift || '' };
 }
 
 function pubAbs_(a) {
@@ -893,7 +930,8 @@ function pubAbs_(a) {
     alamatMasuk: a.AlamatMasuk || '', alamatPulang: a.AlamatPulang || '',
     jarakPulang: a.JarakPulang || '', alasanMasuk: a.AlasanMasuk || '', alasanPulang: a.AlasanPulang || '',
     verifMasuk: a.VerifMasuk || '', verifPulang: a.VerifPulang || '',
-    verifCatatan: a.VerifCatatan || '', verifOleh: a.VerifOleh || ''
+    verifCatatan: a.VerifCatatan || '', verifOleh: a.VerifOleh || '',
+    shiftKode: a.ShiftKode || '', shiftNama: a.ShiftNama || '', shiftMasuk: a.ShiftMasuk || '', shiftPulang: a.ShiftPulang || ''
   };
 }
 
@@ -966,4 +1004,184 @@ function alamat_(lat, lng) {
   } catch (e) {
     return '';
   }
+}
+
+/* ================= SHIFT KERJA ================= */
+
+function shiftAktif_(st) { return st.shift_aktif === 'ya'; }
+
+function daftarShift_(st) {
+  let arr = [];
+  try { arr = JSON.parse(st.shifts || DEF.shifts); } catch (e) { arr = JSON.parse(DEF.shifts); }
+  return arr.map(x => ({ kode: x.kode, nama: x.nama, masuk: x.masuk, pulang: x.pulang, tol: Number(x.tol) || 0 }));
+}
+
+function validShifts_(raw) {
+  let arr = raw;
+  if (typeof raw === 'string') { try { arr = JSON.parse(raw); } catch (e) { throw new Error('Format shift tidak valid'); } }
+  if (!Array.isArray(arr) || arr.length !== 2) throw new Error('Harus ada 2 shift');
+  const tm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  return arr.map((x, i) => {
+    const nama = String((x && x.nama) || '').trim().slice(0, 30);
+    const label = 'Shift ' + (i + 1);
+    if (!nama) throw new Error(label + ': nama wajib diisi');
+    if (!tm.test(x.masuk || '') || !tm.test(x.pulang || '')) throw new Error(label + ': jam masuk/pulang tidak valid (HH:MM)');
+    if (x.masuk === x.pulang) throw new Error(label + ': jam masuk dan pulang tidak boleh sama');
+    const tol = parseInt(x.tol, 10);
+    if (!(tol >= 0 && tol <= 240)) throw new Error(label + ': toleransi harus 0–240 menit');
+    return { kode: 'S' + (i + 1), nama: nama, masuk: x.masuk, pulang: x.pulang, tol: tol };
+  });
+}
+
+// Shift tanpa mode shift = jam kerja umum
+function shiftUmum_(st) {
+  return { kode: '', nama: '', masuk: st.jam_masuk, pulang: st.jam_pulang, tol: Number(st.toleransi_menit) || 0 };
+}
+
+function cariShift_(kode, st) {
+  if (!shiftAktif_(st)) return shiftUmum_(st);
+  const list = daftarShift_(st);
+  return list.find(x => x.kode === kode) || list[0];
+}
+
+function kodeShiftValid_(kode) { return kode === 'S2' ? 'S2' : 'S1'; }
+
+// Shift seorang karyawan pada tanggal tertentu: jadwal (pengecualian) → shift default karyawan
+function shiftUntuk_(k, tgl, st, jd) {
+  if (!shiftAktif_(st)) return shiftUmum_(st);
+  const map = jd || jadwalMap_(tgl, tgl);
+  const kode = (map[tgl] && map[tgl][k.ID]) || k.Shift || 'S1';
+  return cariShift_(kode, st);
+}
+
+// Shift yang tercatat pada baris absensi (snapshot), atau jam umum untuk data lama
+function shiftRec_(a, st) {
+  if (a.ShiftMasuk && a.ShiftPulang) {
+    const tol = (daftarShift_(st).find(x => x.kode === a.ShiftKode) || {}).tol;
+    return { kode: a.ShiftKode || '', nama: a.ShiftNama || '', masuk: a.ShiftMasuk, pulang: a.ShiftPulang,
+             tol: tol === undefined ? Number(st.toleransi_menit) || 0 : tol };
+  }
+  return shiftUmum_(st);
+}
+
+const lintas_ = sh => toMin_(sh.pulang) <= toMin_(sh.masuk); // shift melewati tengah malam
+
+function durasi_(masuk, pulang) {
+  const d = toMin_(pulang) - toMin_(masuk);
+  return d < 0 ? d + 1440 : d;
+}
+
+// Menit terlambat. Shift malam (lintas tengah malam): datang setelah 00:00 tetapi sebelum jam pulang = terlambat.
+function telat_(jam, sh) {
+  let d = toMin_(jam) - toMin_(sh.masuk);
+  if (d < 0 && lintas_(sh) && toMin_(jam) < toMin_(sh.pulang)) d += 1440;
+  return Math.max(0, d);
+}
+
+function pulangAwal_(jamMasuk, jamPulang, sh) {
+  return durasi_(jamMasuk, jamPulang) < durasi_(jamMasuk, sh.pulang) && durasi_(jamMasuk, sh.pulang) < 1080;
+}
+
+function geserTgl_(tgl, n) {
+  const t = tgl.split('-').map(Number);
+  return new Date(Date.UTC(t[0], t[1] - 1, t[2] + n)).toISOString().slice(0, 10);
+}
+
+// Catatan absensi yang sedang berlaku untuk karyawan pada jam sekarang.
+// Shift lintas malam (mis. 22:00–06:00): setelah tengah malam masih memakai catatan/tanggal kemarin.
+function recAktif_(k, st, jam, tipe) {
+  const hariIni = today_(), kemarin = geserTgl_(hariIni, -1);
+  const semua = rows_(SH.A).filter(r => r.KaryawanID === k.ID && (r.Tanggal === hariIni || r.Tanggal === kemarin));
+  const recH = semua.find(r => r.Tanggal === hariIni) || null;
+  const recK = semua.find(r => r.Tanggal === kemarin) || null;
+  const jd = jadwalMap_(kemarin, hariIni);
+  const shH = shiftUntuk_(k, hariIni, st, jd);
+  if (!recH || !recH.JamMasuk) {
+    const shK = recK && recK.ShiftMasuk ? shiftRec_(recK, st) : shiftUntuk_(k, kemarin, st, jd);
+    if (lintas_(shK) && toMin_(jam) < toMin_(shK.pulang) + 240) {
+      // masih jam shift kemarin: absen pulang yang belum, atau masuk terlambat untuk shift kemarin
+      const terbuka = recK && recK.JamMasuk && !recK.JamPulang;
+      const belumMasuk = !recK || (!recK.JamMasuk && STATUS_HADIR.includes(recK.Status));
+      const sebelumShiftHariIni = toMin_(jam) < toMin_(shH.masuk) - 60;
+      if ((terbuka && tipe !== 'masuk') || (terbuka && !tipe) ||
+          (belumMasuk && tipe === 'masuk' && toMin_(jam) < toMin_(shK.pulang) && sebelumShiftHariIni)) {
+        return { tgl: kemarin, rec: recK, shift: shK };
+      }
+    }
+  }
+  return { tgl: hariIni, rec: recH, shift: recH && recH.ShiftMasuk ? shiftRec_(recH, st) : shH };
+}
+
+/* ---------- Jadwal shift (pengecualian per tanggal) ---------- */
+
+function jadwalMap_(dari, sampai) {
+  const m = {};
+  rows_(SH.J).forEach(r => {
+    if (r.Tanggal >= dari && r.Tanggal <= sampai) (m[r.Tanggal] = m[r.Tanggal] || {})[r.KaryawanID] = r.Shift;
+  });
+  return m;
+}
+
+function jadwalKaryawan_(k, dari, n, st) {
+  if (!shiftAktif_(st)) return [];
+  const sampai = geserTgl_(dari, n - 1);
+  const jd = jadwalMap_(dari, sampai);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = geserTgl_(dari, i);
+    const sh = shiftUntuk_(k, t, st, jd);
+    out.push({ tanggal: t, kode: sh.kode, nama: sh.nama, masuk: sh.masuk, pulang: sh.pulang, ubah: !!(jd[t] && jd[t][k.ID]) });
+  }
+  return out;
+}
+
+function jadwal_(p) {
+  const st = settings_();
+  const n = Math.min(31, Math.max(1, parseInt(p.hari, 10) || 7));
+  const dari = validDate_(p.dari) ? p.dari : today_();
+  const sampai = geserTgl_(dari, n - 1);
+  const jd = jadwalMap_(dari, sampai);
+  const tanggal = [];
+  for (let i = 0; i < n; i++) tanggal.push(geserTgl_(dari, i));
+  const override = [];
+  Object.keys(jd).forEach(t => Object.keys(jd[t]).forEach(id => override.push({ tanggal: t, karyawanId: id, shift: jd[t][id] })));
+  return {
+    shift_aktif: shiftAktif_(st), shifts: daftarShift_(st), dari: dari, tanggal: tanggal,
+    karyawan: rows_(SH.K).filter(k => k.Status === 'Aktif').map(k => ({ id: k.ID, nama: k.Nama, shift: k.Shift || 'S1' }))
+      .sort((a, b) => a.nama.localeCompare(b.nama)),
+    override: override
+  };
+}
+
+// items: [{tanggal, karyawanId, shift}] — shift '' = kembali ke shift default karyawan
+function simpanJadwal_(p) {
+  return withLock_(() => {
+    let items = p.items;
+    if (typeof items === 'string') { try { items = JSON.parse(items); } catch (e) { throw new Error('Format jadwal tidak valid'); } }
+    if (!Array.isArray(items)) throw new Error('Format jadwal tidak valid');
+    if (items.length > 2000) throw new Error('Terlalu banyak perubahan sekaligus');
+    const ks = {};
+    rows_(SH.K).forEach(k => { ks[k.ID] = k; });
+    const map = {};
+    rows_(SH.J).forEach(r => { map[r.Tanggal + '|' + r.KaryawanID] = r; });
+    let n = 0;
+    items.forEach(it => {
+      if (!it || !validDate_(it.tanggal) || !ks[it.karyawanId]) throw new Error('Data jadwal tidak valid');
+      const key = it.tanggal + '|' + it.karyawanId;
+      const kode = it.shift ? kodeShiftValid_(it.shift) : '';
+      // sama dengan shift default → tidak perlu disimpan sebagai pengecualian
+      if (!kode || kode === (ks[it.karyawanId].Shift || 'S1')) { if (map[key]) { delete map[key]; n++; } return; }
+      map[key] = { Tanggal: it.tanggal, KaryawanID: it.karyawanId, Shift: kode, Diubah: stamp_() };
+      n++;
+    });
+    const sisa = Object.values(map).sort((a, b) => (a.Tanggal + a.KaryawanID).localeCompare(b.Tanggal + b.KaryawanID));
+    const sh = sheet_(SH.J);
+    const last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, HEAD.Jadwal.length).clearContent();
+    if (sisa.length) {
+      sh.getRange(2, 1, sisa.length, HEAD.Jadwal.length).setNumberFormat('@')
+        .setValues(sisa.map(r => HEAD.Jadwal.map(h => String(r[h] || ''))));
+    }
+    return { diubah: n, total: sisa.length };
+  });
 }

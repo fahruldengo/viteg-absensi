@@ -30,9 +30,8 @@
       S.karyawan = info.karyawan || [];
       $('instansi').textContent = info.nama_instansi;
       document.title = 'Absensi — ' + info.nama_instansi;
-      $('jamMasuk').textContent = info.jam_masuk;
-      $('jamPulang').textContent = info.jam_pulang;
-      $('toleransi').textContent = info.toleransi_menit + ' mnt';
+      S.shift = null;
+      tampilShift();
       $('fotoReq').textContent = info.wajib_foto ? '(wajib)' : '(opsional)';
       renderOptions();
       const last = U.store.get('absen_last_id');
@@ -68,6 +67,8 @@
   async function onSelect() {
     const id = $('karyawan').value;
     S.rec = null;
+    S.shift = null;
+    tampilShift();
     if (lapEd) lapEd.set([]);
     renderLaporan();
     setButtons();
@@ -77,9 +78,12 @@
     $('statusBox').classList.remove('hidden');
     $('stMasuk').textContent = $('stPulang').textContent = $('stStatus').textContent = '…';
     try {
-      const rec = await API.call('status', { id });
+      const res = await API.call('status', { id });
       if ($('karyawan').value !== id) return;
-      S.rec = rec;
+      S.rec = res.rec;
+      S.shift = res.shift;
+      S.tglRec = res.tanggal;
+      tampilShift();
       renderStatus();
     } catch (e) {
       U.toast(e.message, 'err');
@@ -92,7 +96,7 @@
     const tampil = !!(r && r.jamMasuk && !r.jamPulang);
     $('lapSection').classList.toggle('hidden', !tampil);
     if (!tampil) return;
-    if (!lapEd) lapEd = Lap.editor($('lapEditor'), [], { tanggal: () => S.info && S.info.tanggal });
+    if (!lapEd) lapEd = Lap.editor($('lapEditor'), [], { tanggal: () => S.tglRec || (S.info && S.info.tanggal) });
     $('lapReq').textContent = S.info && S.info.wajib_laporan && !r.laporanCount ? '(wajib)' : '(opsional)';
     $('lapInfo').textContent = r.laporanCount
       ? `Sudah ada ${r.laporanCount} pekerjaan tercatat hari ini. Isian di bawah akan ditambahkan.`
@@ -116,6 +120,26 @@
     }
   }
   $('btnBawaan').addEventListener('click', muatBawaan);
+
+  // Jam kerja di kartu jam: shift karyawan terpilih, atau daftar shift / jam umum
+  function tampilShift() {
+    const i = S.info;
+    if (!i) return;
+    const sh = S.shift;
+    const el = $('shiftNama');
+    const jamEls = [$('jamMasuk'), $('jamPulang'), $('toleransi')];
+    if (!sh && i.shift_aktif && i.shifts.length) {
+      el.classList.remove('hidden');
+      el.querySelector('b').textContent = i.shifts.map(x => `${x.nama} ${x.masuk}–${x.pulang}`).join(' · ');
+      jamEls.forEach(b => b.parentElement.classList.add('hidden'));
+      return;
+    }
+    const j = sh || { nama: '', masuk: i.jam_masuk, pulang: i.jam_pulang, tol: i.toleransi_menit };
+    $('jamMasuk').textContent = j.masuk; $('jamPulang').textContent = j.pulang; $('toleransi').textContent = j.tol + ' mnt';
+    el.classList.toggle('hidden', !j.nama);
+    el.querySelector('b').textContent = j.nama;
+    jamEls.forEach(b => b.parentElement.classList.remove('hidden'));
+  }
 
   function renderStatus() {
     const r = S.rec;
@@ -206,9 +230,11 @@
       $('lapEditor').querySelector('.lap-t').focus();
       return U.toast('Isi laporan kerja hari ini sebelum absen pulang', 'err');
     }
-    if (tipe === 'pulang' && S.info) {
-      const now = U.toMin(U.time(new Date(Date.now() + S.offset)));
-      if (now < U.toMin(S.info.jam_pulang) && !confirm(`Belum jam pulang (${S.info.jam_pulang}). Tetap absen pulang sekarang?`)) return;
+    if (tipe === 'pulang' && S.shift && S.rec && S.rec.jamMasuk) {
+      const now = U.time(new Date(Date.now() + S.offset));
+      const dur = (a, b) => { const x = U.toMin(a), y = U.toMin(b); return y >= x ? y - x : y + 1440 - x; };
+      if (dur(S.rec.jamMasuk, now) < dur(S.rec.jamMasuk, S.shift.pulang) &&
+          !confirm(`Belum jam pulang (${S.shift.pulang}). Tetap absen pulang sekarang?`)) return;
     }
 
     S.busy = true; setButtons(true);
@@ -230,7 +256,9 @@
       $('pin').value = '';
       resetFoto();
       showResult(res);
-      S.rec = await API.call('status', { id });
+      const st = await API.call('status', { id });
+      S.rec = st.rec; S.shift = st.shift; S.tglRec = st.tanggal;
+      tampilShift();
       renderStatus();
     } catch (e) {
       if (e.message.indexOf('LUAR_RADIUS:') === 0) {
@@ -254,7 +282,7 @@
     $('rIcon').textContent = late ? '!' : '✓';
     $('rTitle').textContent = r.tipe === 'masuk' ? `Selamat bekerja, ${r.nama.split(' ')[0]}` : `Terima kasih, ${r.nama.split(' ')[0]}`;
     $('rTime').textContent = U.hm(r.jam);
-    let desc = r.tipe === 'masuk' ? 'Absen masuk tercatat' : 'Absen pulang tercatat';
+    let desc = r.tipe === 'masuk' ? 'Absen masuk tercatat' + (r.shift ? ` · shift ${r.shift}` : '') : 'Absen pulang tercatat';
     if (late) desc += ` · terlambat ${U.menit(r.telat)}`;
     if (r.tipe === 'pulang') desc += ` · durasi kerja ${U.menit(r.durasi)}${r.awal ? ' (pulang lebih awal)' : ''}`;
     if (r.tipe === 'pulang' && r.laporan) desc += ` · ${r.laporan} pekerjaan dilaporkan`;
