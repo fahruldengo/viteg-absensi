@@ -22,7 +22,8 @@ const TZ = 'Asia/Makassar'; // WITA. Samakan dengan TIMEZONE di config.js
 const SH = { K: 'Karyawan', A: 'Absensi', P: 'Pengaturan', L: 'Laporan', J: 'Jadwal' };
 
 const HEAD = {
-  Karyawan:   ['ID', 'Nama', 'Jabatan', 'Divisi', 'PIN_Hash', 'Status', 'Dibuat', 'Shift'],
+  Karyawan:   ['ID', 'Nama', 'Jabatan', 'Divisi', 'PIN_Hash', 'Status', 'Dibuat', 'Shift',
+               'NIK', 'TempatLahir', 'TanggalLahir', 'JenisKelamin', 'Alamat', 'Email', 'HP', 'KontakDarurat', 'TanggalMasuk', 'FotoProfil'],
   Absensi:    ['ID', 'Tanggal', 'KaryawanID', 'Nama', 'JamMasuk', 'JamPulang', 'Status',
                'TelatMenit', 'LokasiMasuk', 'LokasiPulang', 'JarakMasuk', 'Keterangan', 'Diubah',
                'FotoMasuk', 'FotoPulang', 'AlamatMasuk', 'AlamatPulang',
@@ -46,6 +47,10 @@ const DEF = {
   wajib_laporan: 'tidak',   // ya = laporan kerja wajib saat absen pulang
   laporan_edit_hari: '3',   // karyawan bisa isi/ubah laporan hari ini + 2 hari sebelumnya
   luar_radius: 'konfirmasi', // konfirmasi = boleh absen di luar radius dgn alasan, menunggu persetujuan admin; tolak = ditolak
+  toleransi_pulang: '0',     // menit sebelum jam pulang yang masih dianggap tidak pulang awal
+  pin_min: '4',              // panjang PIN minimal (4–6 digit)
+  kualitas_foto: 'standar',  // standar (±720p) | tinggi (±1080p)
+  tema: 'terang',            // terang | gelap | otomatis
   shift_aktif: 'tidak',      // ya = jam kerja per shift (S1/S2), tidak = jam_masuk/jam_pulang di atas
   shifts: '[{"kode":"S1","nama":"Pagi","masuk":"08:00","pulang":"16:00","tol":15},{"kode":"S2","nama":"Siang","masuk":"15:00","pulang":"23:00","tol":15}]'
 };
@@ -90,6 +95,8 @@ const PUBLIC = {
 // Endpoint karyawan (token login karyawan)
 const EMP = {
   saya: saya_,
+  beranda: beranda_,
+  fotoProfilSaya: fotoProfilSaya_,
   fotoSaya: fotoSaya_,
   gantiPin: gantiPin_,
   laporanSaya: laporanSaya_,
@@ -112,6 +119,10 @@ const ADMIN = {
   verifikasi: verifikasi_,
   jadwal: jadwal_,
   simpanJadwal: simpanJadwal_,
+  laporanAbsensi: laporanAbsensi_,
+  notifikasi: notifikasi_,
+  fotoProfil: fotoProfil_,
+  fotoProfilGet: fotoProfilGet_,
   settings: getSettings_,
   saveSettings: saveSettings_
 };
@@ -164,6 +175,9 @@ function info_() {
     akurasi_maks: Number(st.akurasi_maks) || 0,
     wajib_laporan: st.wajib_laporan === 'ya',
     luar_radius: st.luar_radius === 'tolak' ? 'tolak' : 'konfirmasi',
+    tema: st.tema || 'terang',
+    foto_maks: st.kualitas_foto === 'tinggi' ? 1920 : 1280,
+    pin_min: pinMin_(st),
     shift_aktif: shiftAktif_(st),
     shifts: shiftAktif_(st) ? daftarShift_(st) : [],
     server_ms: Date.now(),
@@ -194,11 +208,23 @@ function status_(p) {
   return out;
 }
 
+// Karyawan pemanggil: dari sesi login (token) atau ID + PIN
+function karyawanAbsen_(p) {
+  if (p.token) {
+    const kid = empAuth_(p.token);
+    const k = rows_(SH.K).find(r => r.ID === kid && r.Status === 'Aktif');
+    if (!k) throw new Error('SESI_HABIS');
+    return k;
+  }
+  const k = rows_(SH.K).find(r => r.ID === p.id && r.Status === 'Aktif');
+  if (!k) throw new Error('Karyawan tidak ditemukan atau nonaktif');
+  checkPin_('k_' + k.ID, p.pin, k.PIN_Hash);
+  return k;
+}
+
 function absen_(p) {
   return withLock_(() => {
-    const k = rows_(SH.K).find(r => r.ID === p.id && r.Status === 'Aktif');
-    if (!k) throw new Error('Karyawan tidak ditemukan atau nonaktif');
-    checkPin_('k_' + k.ID, p.pin, k.PIN_Hash);
+    const k = karyawanAbsen_(p);
 
     if (p.tipe !== 'masuk' && p.tipe !== 'pulang') throw new Error('Tipe absen tidak valid');
 
@@ -292,7 +318,7 @@ function absen_(p) {
     }
     return {
       tipe: 'pulang', nama: k.Nama, jam: jam, status: rec.Status,
-      awal: pulangAwal_(rec.JamMasuk, jam, shR),
+      awal: pulangAwal_(rec.JamMasuk, jam, shR, st.toleransi_pulang),
       durasi: durasi_(rec.JamMasuk, jam),
       laporan: itemBaru.length,
       menunggu: !!luar, jarak: jarak
@@ -309,7 +335,7 @@ function login_(p) {
 }
 
 // Panel Pantau: hanya lihat kehadiran & laporan kerja
-const PANTAU_BOLEH = ['logout', 'dashboard', 'absensi', 'laporan', 'foto', 'karyawan', 'menunggu'];
+const PANTAU_BOLEH = ['logout', 'dashboard', 'absensi', 'laporan', 'foto', 'karyawan', 'menunggu', 'laporanAbsensi', 'notifikasi'];
 
 function loginPantau_(p) {
   const st = settings_();
@@ -398,7 +424,7 @@ function ringkas_(list, st) {
       if (a.JamMasuk) { sm += toMin_(a.JamMasuk); nm++; }
       if (a.JamPulang) {
         sp += toMin_(a.JamPulang); np++;
-        if (a.JamMasuk && pulangAwal_(a.JamMasuk, a.JamPulang, shiftRec_(a, st))) r.pulangAwal++;
+        if (a.JamMasuk && pulangAwal_(a.JamMasuk, a.JamPulang, shiftRec_(a, st), st.toleransi_pulang)) r.pulangAwal++;
         if (a.JamMasuk) { sd += durasi_(a.JamMasuk, a.JamPulang); nd++; }
       } else if (a.JamMasuk && a.Tanggal < today) r.lupaPulang++;
     }
@@ -429,7 +455,8 @@ function gantiPin_(p, kid) {
     const k = rows_(SH.K).find(r => r.ID === kid);
     if (!k) throw new Error('SESI_HABIS');
     checkPin_('k_' + k.ID, p.pinLama, k.PIN_Hash);
-    if (!/^\d{4,6}$/.test(p.pinBaru || '')) throw new Error('PIN baru harus 4–6 digit angka');
+    const min = pinMin_(settings_());
+    if (!new RegExp('^\\d{' + min + ',6}$').test(p.pinBaru || '')) throw new Error('PIN baru harus ' + min + '–6 digit angka');
     if (p.pinBaru === p.pinLama) throw new Error('PIN baru harus berbeda dari PIN lama');
     k.PIN_Hash = hash_(p.pinBaru);
     writeObj_(SH.K, k, k._row);
@@ -494,9 +521,7 @@ function bawaan_(kid, tgl, kecuali) {
 }
 
 function bawaanAbsen_(p) {
-  const k = rows_(SH.K).find(r => r.ID === p.id && r.Status === 'Aktif');
-  if (!k) throw new Error('Karyawan tidak ditemukan atau nonaktif');
-  checkPin_('k_' + k.ID, p.pin, k.PIN_Hash);
+  const k = karyawanAbsen_(p);
   const tgl = today_();
   const ada = getLaporan_(tgl, k.ID);
   return bawaan_(k.ID, tgl, ada ? ada.items : []);
@@ -664,7 +689,8 @@ function saveKaryawan_(p) {
   return withLock_(() => {
     const nama = String(p.nama || '').trim();
     if (!nama) throw new Error('Nama wajib diisi');
-    if (p.pin && !/^\d{4,6}$/.test(p.pin)) throw new Error('PIN harus 4–6 digit angka');
+    const pmin = pinMin_(settings_());
+    if (p.pin && !new RegExp('^\\d{' + pmin + ',6}$').test(p.pin)) throw new Error('PIN harus ' + pmin + '–6 digit angka');
     const status = p.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
     const all = rows_(SH.K);
 
@@ -673,6 +699,7 @@ function saveKaryawan_(p) {
       if (!k) throw new Error('Karyawan tidak ditemukan');
       Object.assign(k, { Nama: nama, Jabatan: p.jabatan || '', Divisi: p.divisi || '', Status: status });
       if (p.shift !== undefined) k.Shift = kodeShiftValid_(p.shift);
+      Object.assign(k, profilDariParam_(p, k));
       if (p.pin) k.PIN_Hash = hash_(p.pin);
       writeObj_(SH.K, k, k._row);
       return pubK_(k);
@@ -689,6 +716,7 @@ function saveKaryawan_(p) {
     }
     const k = { ID: id, Nama: nama, Jabatan: p.jabatan || '', Divisi: p.divisi || '',
                 PIN_Hash: hash_(p.pin), Status: status, Dibuat: stamp_(), Shift: kodeShiftValid_(p.shift) };
+    Object.assign(k, profilDariParam_(p, {}));
     writeObj_(SH.K, k, null);
     return pubK_(k);
   });
@@ -818,6 +846,14 @@ function saveSettings_(p) {
     setSetting_('laporan_edit_hari', lapHari);
     setSetting_('luar_radius', p.luar_radius === 'tolak' || p.luar_radius === 'konfirmasi' ? p.luar_radius : (cur.luar_radius || DEF.luar_radius));
     if (p.shifts !== undefined && p.shifts !== '') setSetting_('shifts', JSON.stringify(validShifts_(p.shifts)));
+    if (p.toleransi_pulang !== undefined && p.toleransi_pulang !== '') {
+      const tp = parseInt(p.toleransi_pulang, 10);
+      if (!(tp >= 0 && tp <= 240)) throw new Error('Toleransi pulang awal harus 0–240 menit');
+      setSetting_('toleransi_pulang', tp);
+    }
+    if (['4', '5', '6'].indexOf(String(p.pin_min)) >= 0) setSetting_('pin_min', String(p.pin_min));
+    if (p.kualitas_foto === 'standar' || p.kualitas_foto === 'tinggi') setSetting_('kualitas_foto', p.kualitas_foto);
+    if (['terang', 'gelap', 'otomatis'].indexOf(p.tema) >= 0) setSetting_('tema', p.tema);
     if (p.shift_aktif === 'ya' || p.shift_aktif === 'tidak') setSetting_('shift_aktif', p.shift_aktif);
 
     if (p.password_baru) {
@@ -917,8 +953,32 @@ function setSetting_(key, val) {
 }
 
 function pubK_(k) {
-  return { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, status: k.Status, dibuat: k.Dibuat, shift: k.Shift || '' };
+  return {
+    id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, status: k.Status, dibuat: k.Dibuat, shift: k.Shift || '',
+    nik: k.NIK || '', tempatLahir: k.TempatLahir || '', tanggalLahir: k.TanggalLahir || '', jk: k.JenisKelamin || '',
+    alamat: k.Alamat || '', email: k.Email || '', hp: k.HP || '', kontakDarurat: k.KontakDarurat || '',
+    tanggalMasuk: k.TanggalMasuk || '', foto: k.FotoProfil || ''
+  };
 }
+
+// Field profil karyawan dari parameter; field yang tidak dikirim tidak diubah
+function profilDariParam_(p, lama) {
+  const out = {};
+  const teks = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const set = (param, kol, fn) => { if (p[param] !== undefined) out[kol] = fn(p[param]); else if (lama[kol] === undefined) out[kol] = ''; };
+  set('nik', 'NIK', v => { v = teks(v, 20); if (v && !/^[0-9A-Za-z.-]+$/.test(v)) throw new Error('NIK hanya boleh angka/huruf'); return v; });
+  set('tempatLahir', 'TempatLahir', v => teks(v, 60));
+  set('tanggalLahir', 'TanggalLahir', v => { v = teks(v, 10); if (v && !validDate_(v)) throw new Error('Tanggal lahir tidak valid'); return v; });
+  set('jk', 'JenisKelamin', v => (v === 'Laki-laki' || v === 'Perempuan') ? v : '');
+  set('alamat', 'Alamat', v => teks(v, 300));
+  set('email', 'Email', v => { v = teks(v, 100); if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Error('Format email tidak valid'); return v; });
+  set('hp', 'HP', v => { v = teks(v, 20); if (v && !/^[+0-9 ()-]{6,20}$/.test(v)) throw new Error('Nomor HP tidak valid'); return v; });
+  set('kontakDarurat', 'KontakDarurat', v => teks(v, 100));
+  set('tanggalMasuk', 'TanggalMasuk', v => { v = teks(v, 10); if (v && !validDate_(v)) throw new Error('Tanggal bergabung tidak valid'); return v; });
+  return out;
+}
+
+function pinMin_(st) { const n = parseInt(st.pin_min, 10); return n >= 4 && n <= 6 ? n : 4; }
 
 function pubAbs_(a) {
   return {
@@ -1078,8 +1138,10 @@ function telat_(jam, sh) {
   return Math.max(0, d);
 }
 
-function pulangAwal_(jamMasuk, jamPulang, sh) {
-  return durasi_(jamMasuk, jamPulang) < durasi_(jamMasuk, sh.pulang) && durasi_(jamMasuk, sh.pulang) < 1080;
+// Pulang awal: pulang sebelum (jam pulang shift − toleransi pulang)
+function pulangAwal_(jamMasuk, jamPulang, sh, tol) {
+  const target = durasi_(jamMasuk, sh.pulang);
+  return target < 1080 && durasi_(jamMasuk, jamPulang) < target - (Number(tol) || 0);
 }
 
 function geserTgl_(tgl, n) {
@@ -1184,4 +1246,173 @@ function simpanJadwal_(p) {
     }
     return { diubah: n, total: sisa.length };
   });
+}
+
+/* ================= BERANDA KARYAWAN (halaman absen setelah login) ================= */
+
+function beranda_(p, kid) {
+  const st = settings_();
+  const ks = rows_(SH.K);
+  const k = ks.find(r => r.ID === kid && r.Status === 'Aktif');
+  if (!k) throw new Error('SESI_HABIS');
+  const aktif = recAktif_(k, st, nowTime_());
+  const rec = aktif.rec;
+  const sh = rec && rec.ShiftMasuk ? shiftRec_(rec, st) : aktif.shift;
+  let status = null;
+  if (rec) {
+    const lap = getLaporan_(rec.Tanggal, kid);
+    status = {
+      jamMasuk: rec.JamMasuk, jamPulang: rec.JamPulang, status: rec.Status, telat: Number(rec.TelatMenit) || 0,
+      verifMasuk: rec.VerifMasuk || '', verifPulang: rec.VerifPulang || '', laporanCount: lap ? lap.items.length : 0
+    };
+  }
+  // Ringkasan & daftar absensi hari ini (semua karyawan aktif) — hanya untuk karyawan yang sudah login
+  const tgl = today_();
+  const aktifK = ks.filter(x => x.Status === 'Aktif');
+  const byId = {};
+  aktifK.forEach(x => { byId[x.ID] = x; });
+  const hariIni = rows_(SH.A).filter(a => a.Tanggal === tgl && byId[a.KaryawanID]);
+  const c = { aktif: aktifK.length, hadir: 0, terlambat: 0, tidak: 0, belum: 0 };
+  hariIni.forEach(a => {
+    if (STATUS_HADIR.includes(a.Status)) { c.hadir++; if (a.Status === 'Terlambat') c.terlambat++; }
+    else c.tidak++;
+  });
+  c.belum = Math.max(0, c.aktif - hariIni.length);
+  return {
+    karyawan: { id: k.ID, nama: k.Nama, jabatan: k.Jabatan, divisi: k.Divisi, foto: k.FotoProfil || '' },
+    tanggal: aktif.tgl,
+    shift: { nama: sh.nama, masuk: sh.masuk, pulang: sh.pulang, tol: sh.tol },
+    rec: status,
+    ringkas: c,
+    hariIni: hariIni
+      .sort((a, b) => (a.JamMasuk || '99').localeCompare(b.JamMasuk || '99'))
+      .map(a => ({ nama: a.Nama, id: a.KaryawanID, jabatan: (byId[a.KaryawanID] || {}).Jabatan || '',
+                   masuk: a.JamMasuk, pulang: a.JamPulang, status: a.Status }))
+  };
+}
+
+/* ================= FOTO PROFIL ================= */
+
+function fotoProfil_(p) {
+  return withLock_(() => {
+    const k = rows_(SH.K).find(r => r.ID === p.id);
+    if (!k) throw new Error('Karyawan tidak ditemukan');
+    const lama = k.FotoProfil;
+    if (p.hapus === 'ya') {
+      k.FotoProfil = '';
+    } else {
+      const foto = String(p.foto || '');
+      if (foto.indexOf('data:image/jpeg;base64,') !== 0) throw new Error('Format foto tidak valid');
+      if (foto.length > 700000) throw new Error('Ukuran foto profil terlalu besar');
+      const blob = Utilities.newBlob(Utilities.base64Decode(foto.split(',')[1]), 'image/jpeg', 'profil_' + k.ID + '_' + Date.now() + '.jpg');
+      const file = subFolder_(folderFoto_(), 'Profil').createFile(blob);
+      file.setDescription('Foto profil ' + k.Nama);
+      k.FotoProfil = file.getId();
+    }
+    writeObj_(SH.K, k, k._row);
+    if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+    return { id: k.ID, foto: k.FotoProfil };
+  });
+}
+
+function fotoProfilData_(fileId) {
+  const f = DriveApp.getFileById(fileId);
+  return { id: fileId, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+
+function fotoProfilGet_(p) {
+  const k = rows_(SH.K).find(r => r.ID === p.id);
+  if (!k || !k.FotoProfil) throw new Error('Foto profil tidak ada');
+  return fotoProfilData_(k.FotoProfil);
+}
+
+function fotoProfilSaya_(p, kid) {
+  const k = rows_(SH.K).find(r => r.ID === kid);
+  if (!k || !k.FotoProfil) throw new Error('Foto profil tidak ada');
+  return fotoProfilData_(k.FotoProfil);
+}
+
+/* ================= LAPORAN ABSENSI (grafik & rekap) ================= */
+
+function laporanAbsensi_(p) {
+  const bulan = /^\d{4}-\d{2}$/.test(p.bulan || '') ? p.bulan : today_().slice(0, 7);
+  const divisi = String(p.divisi || '');
+  const ks = rows_(SH.K);
+  const divMap = {};
+  ks.forEach(k => { divMap[k.ID] = k.Divisi || ''; });
+  const cocok = a => !divisi || divMap[a.KaryawanID] === divisi;
+  const semua = rows_(SH.A).filter(cocok);
+  const geserBln = (b, n) => {
+    let y = Number(b.slice(0, 4)), m = Number(b.slice(5, 7)) + n;
+    while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; }
+    return y + '-' + ('0' + m).slice(-2);
+  };
+  const hitung = list => {
+    const c = { total: list.length, hadir: 0, tepat: 0, terlambat: 0, dinas: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0 };
+    list.forEach(a => {
+      if (a.Status === 'Hadir') { c.hadir++; c.tepat++; }
+      else if (a.Status === 'Terlambat') { c.hadir++; c.terlambat++; }
+      else if (a.Status === 'Dinas Luar') { c.hadir++; c.dinas++; }
+      else if (a.Status === 'Izin') c.izin++;
+      else if (a.Status === 'Sakit') c.sakit++;
+      else if (a.Status === 'Cuti') c.cuti++;
+      else if (a.Status === 'Alpa') c.alpa++;
+    });
+    c.tingkat = c.total ? Math.round(c.hadir / c.total * 1000) / 10 : null;
+    c.ketepatan = (c.tepat + c.terlambat) ? Math.round(c.tepat / (c.tepat + c.terlambat) * 1000) / 10 : null;
+    return c;
+  };
+  const ini = semua.filter(a => a.Tanggal.slice(0, 7) === bulan);
+  const lalu = semua.filter(a => a.Tanggal.slice(0, 7) === geserBln(bulan, -1));
+  const tren = [];
+  for (let i = 11; i >= 0; i--) {
+    const b = geserBln(bulan, -i);
+    const h = hitung(semua.filter(a => a.Tanggal.slice(0, 7) === b));
+    tren.push({ bulan: b, total: h.total, tingkat: h.tingkat });
+  }
+  // Rekap per karyawan: karyawan aktif di divisi + siapa pun yang punya catatan bulan ini
+  const ids = {};
+  ks.filter(k => k.Status === 'Aktif' && (!divisi || k.Divisi === divisi)).forEach(k => { ids[k.ID] = { id: k.ID, nama: k.Nama, divisi: k.Divisi || '', jabatan: k.Jabatan || '' }; });
+  ini.forEach(a => { if (!ids[a.KaryawanID]) ids[a.KaryawanID] = { id: a.KaryawanID, nama: a.Nama, divisi: divMap[a.KaryawanID] || '', jabatan: '' }; });
+  const rekap = Object.values(ids).map(x => Object.assign(x, hitung(ini.filter(a => a.KaryawanID === x.id))))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const divisiList = Array.from(new Set(ks.map(k => k.Divisi).filter(Boolean))).sort();
+  return {
+    bulan: bulan, divisi: divisi, divisiList: divisiList,
+    totalKaryawan: ks.filter(k => k.Status === 'Aktif' && (!divisi || k.Divisi === divisi)).length,
+    hariKerja: new Set(ini.map(a => a.Tanggal)).size,
+    ringkas: hitung(ini),
+    ringkasLalu: hitung(lalu),
+    tren: tren,
+    rekap: rekap
+  };
+}
+
+/* ================= NOTIFIKASI (lonceng admin) ================= */
+
+function notifikasi_() {
+  const st = settings_();
+  const items = [];
+  const tunggu = rows_(SH.A).filter(isMenunggu_);
+  if (tunggu.length) {
+    items.push({ tipe: 'konfirmasi', jumlah: tunggu.length,
+      judul: tunggu.length + ' absen di luar area menunggu konfirmasi',
+      detail: tunggu.slice(0, 5).map(a => a.Nama).join(', ') });
+  }
+  // Belum absen: shift hari ini sudah lewat jam masuk + toleransi, tapi belum ada catatan
+  const tgl = today_(), now = toMin_(nowTime_());
+  const ada = {};
+  rows_(SH.A).filter(a => a.Tanggal === tgl).forEach(a => { ada[a.KaryawanID] = true; });
+  const jd = jadwalMap_(tgl, tgl);
+  const belum = rows_(SH.K).filter(k => {
+    if (k.Status !== 'Aktif' || ada[k.ID]) return false;
+    const sh = shiftUntuk_(k, tgl, st, jd);
+    return now > toMin_(sh.masuk) + sh.tol;
+  });
+  if (belum.length) {
+    items.push({ tipe: 'belum', jumlah: belum.length,
+      judul: belum.length + ' karyawan belum absen hari ini',
+      detail: belum.slice(0, 8).map(k => k.Nama).join(', ') + (belum.length > 8 ? ', …' : '') });
+  }
+  return { jumlah: items.reduce((n, x) => n + x.jumlah, 0), items: items };
 }

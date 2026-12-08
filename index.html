@@ -6,181 +6,189 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#1d47b8">
+  <meta name="theme-color" content="#0b2563">
   <title>Absensi Karyawan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261208c">
-  <link rel="stylesheet" href="absen.css?v=20261208c">
+  <link rel="stylesheet" href="style.css?v=20261208d">
 </head>
-<body class="absen">
-  <!-- Ikon (garis) dipakai ulang lewat <use> -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
-      <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
-      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
-      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></symbol>
-      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></symbol>
-      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
-      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
-      <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
-      <symbol id="i-in" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l4-4-4-4M14 12H3"/></symbol>
-      <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 16l4-4-4-4M20 12H9"/></symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
-      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-      <symbol id="i-badge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
-    </defs>
-  </svg>
+<body>
+  <script src="icons.js?v=20261208d"></script>
 
-  <div class="a-shell">
-    <!-- Panel kiri -->
-    <aside class="a-side">
-      <div class="a-side-top">
-        <img src="assets/logo-white.png" class="a-side-logo" alt="VTEG" height="46" style="height:46px;width:auto">
-        <h1 class="a-side-title">Absensi Karyawan</h1>
-        <p class="a-side-desc">Sistem absensi online untuk mencatat kehadiran, lokasi, dan aktivitas kerja.</p>
-        <span class="a-side-line"></span>
+  <!-- LOGIN KARYAWAN -->
+  <section id="login" class="login-wrap hidden">
+    <form id="loginForm" class="card login-card" autocomplete="on">
+      <img src="assets/logo.png" class="login-logo" alt="VTEG" height="64">
+      <h1>Absensi Karyawan</h1>
+      <p class="muted" style="margin:0" id="loginOrg">Masuk dengan ID dan PIN absen Anda.</p>
+      <div class="chip" style="margin-top:12px"><svg class="i"><use href="#i-clock"/></svg><span id="loginClock">--:--</span><span id="loginDate" style="font-weight:600"></span></div>
+      <div id="notice" class="notice hidden" style="margin:14px 0 0"></div>
+      <label class="lbl" for="lId">ID atau nama karyawan</label>
+      <div class="ta has-ic">
+        <svg class="i"><use href="#i-user"/></svg>
+        <input id="lId" class="inp" autocomplete="username" autocapitalize="characters" placeholder="Ketik ID atau nama…" required
+          role="combobox" aria-expanded="false" aria-controls="taList" aria-autocomplete="list">
+        <ul id="taList" class="ta-list hidden" role="listbox"></ul>
       </div>
-      <section class="a-guide" aria-label="Panduan absensi">
-        <h2>Panduan Absensi</h2>
-        <ol>
-          <li><span class="g-ic"><svg><use href="#i-user"/></svg></span><span>Pilih nama Anda.</span></li>
-          <li><span class="g-ic"><svg><use href="#i-pin"/></svg></span><span>Pastikan lokasi sudah terdeteksi.</span></li>
-          <li><span class="g-ic"><svg><use href="#i-camera"/></svg></span><span>Ambil foto dengan jelas.</span></li>
-          <li><span class="g-ic"><svg><use href="#i-lock"/></svg></span><span>Masukkan PIN, lalu klik Absen.</span></li>
-        </ol>
-      </section>
+      <label class="lbl" for="lPin">PIN</label>
+      <div class="has-ic" style="position:relative">
+        <svg class="i"><use href="#i-lock"/></svg>
+        <input id="lPin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password" required style="padding-right:46px">
+        <button type="button" class="icon-btn" id="pinEye" aria-label="Tampilkan PIN" style="position:absolute;right:2px;top:2px"><svg class="i"><use href="#i-eye"/></svg></button>
+      </div>
+      <label class="chk"><input type="checkbox" id="lBersama"><span>Perangkat bersama — keluar otomatis setelah absen</span></label>
+      <button class="btn btn-primary btn-lg" type="submit" id="btnLogin"><svg class="i"><use href="#i-login"/></svg>Masuk</button>
+      <p style="text-align:center;margin:16px 0 0;font-size:13px"><a href="admin.html">Panel admin</a> · <a href="pantau.html">Panel pantau</a></p>
+    </form>
+  </section>
+
+  <!-- HALAMAN KARYAWAN -->
+  <div id="app" class="shell hidden">
+    <aside class="side">
+      <div class="side-brand"><img src="assets/logo-mark-white.png" alt="VTEG"><b id="instansi">—</b></div>
+      <nav class="side-nav" aria-label="Menu karyawan">
+        <a class="nav-item active" href="index.html"><svg class="i"><use href="#i-calcheck"/></svg><span>Absensi</span></a>
+        <a class="nav-item" href="saya.html"><svg class="i"><use href="#i-chart"/></svg><span>Performa Saya</span></a>
+        <a class="nav-item" href="saya.html#laporan"><svg class="i"><use href="#i-file"/></svg><span>Laporan Kerja</span></a>
+      </nav>
+      <div class="side-foot">Sistem Absensi Online · <span id="footYear"></span></div>
     </aside>
+    <div class="side-backdrop" id="sideBackdrop"></div>
 
-    <!-- Panel utama -->
-    <main class="a-main">
-      <div class="a-inner">
-        <p class="a-welcome">Selamat Datang di <b>Sistem Absensi</b></p>
-        <span id="instansi" class="a-org-hidden">Memuat…</span>
-
-        <div id="notice" class="notice hidden"></div>
-
-        <div class="clock" id="clock">--:--:--</div>
-        <div class="a-meta">
-          <span><svg><use href="#i-cal"/></svg><span id="date">—</span></span>
-          <span id="hdrLok"><svg><use href="#i-pin"/></svg><span>Mendeteksi lokasi…</span></span>
-          <span id="hdrNet" class="net-ok"><svg><use href="#i-wifi"/></svg><span>Terhubung</span></span>
-        </div>
-        <div class="shift a-shift">
-          <span id="shiftNama" class="hidden">Shift <b></b></span>
-          <span>Masuk <b id="jamMasuk">--:--</b></span>
-          <span>Pulang <b id="jamPulang">--:--</b></span>
-          <span>Toleransi <b id="toleransi">-</b></span>
-        </div>
-
-        <div class="a-form">
-          <!-- Nama -->
-          <div class="a-field">
-            <label class="a-lbl" for="cari">Nama</label>
-            <div class="a-input has-ic ta">
-              <svg class="ic"><use href="#i-user"/></svg>
-              <input id="cari" class="inp" placeholder="Ketik nama atau ID Anda" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="taList">
-              <ul id="taList" class="ta-list hidden" role="listbox"></ul>
-            </div>
-            <select id="karyawan" class="a-sr" aria-label="Pilih nama" tabindex="-1">
-              <option value="">Pilih nama Anda</option>
-            </select>
-          </div>
-
-          <!-- Kehadiran hari ini -->
-          <div id="statusBox" class="status-box a-tiles hidden">
-            <div><svg><use href="#i-in"/></svg><span>Masuk</span><b id="stMasuk">—</b></div>
-            <div><svg><use href="#i-out"/></svg><span>Pulang</span><b id="stPulang">—</b></div>
-            <div><svg><use href="#i-badge"/></svg><span>Status</span><b id="stStatus">—</b></div>
-          </div>
-
-          <!-- Aktivitas / laporan kerja (saat absen pulang) -->
-          <div id="lapSection" class="lap-section a-field hidden">
-            <label class="a-lbl"><svg class="lbl-ic"><use href="#i-layers"/></svg>Aktivitas Hari Ini <span id="lapReq" class="req"></span></label>
-            <div class="lap-info" id="lapInfo">Tulis pekerjaan yang Anda kerjakan hari ini, lalu absen pulang.</div>
-            <button type="button" class="btn btn-ghost btn-sm a-link" id="btnBawaan">↻ Muat pekerjaan belum selesai</button>
-            <div id="lapEditor"></div>
-          </div>
-
-          <!-- Lokasi -->
-          <div class="a-field">
-            <div class="a-sec"><svg class="sec-ic"><use href="#i-pin"/></svg><div><b>Lokasi (GPS)</b><small>Titik lokasi Anda diambil otomatis. Pastikan GPS aktif dan berada di area kerja.</small></div></div>
-            <div class="loc wait" id="loc">
-              <span class="loc-dot"></span><svg class="loc-ic"><use href="#i-check"/></svg>
-              <span id="locText">Mendeteksi lokasi…</span>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnLoc"><svg><use href="#i-refresh"/></svg>Perbarui Lokasi</button>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="btnMenu" aria-label="Buka/tutup menu"><svg class="i"><use href="#i-menu"/></svg></button>
+        <span class="top-title">Absensi</span>
+        <div class="top-right">
+          <span class="chip" id="hdrNet"><svg class="i"><use href="#i-wifi"/></svg><span>Terhubung</span></span>
+          <div class="anchor">
+            <button class="user-btn" id="btnUser" aria-haspopup="true"><span id="userAv" class="av">—</span><span class="u-name" id="userName">—</span><svg class="i"><use href="#i-down"/></svg></button>
+            <div class="pop hidden" id="userPop">
+              <a href="saya.html"><svg class="i"><use href="#i-chart"/></svg>Performa Saya</a>
+              <a href="saya.html#pin"><svg class="i"><use href="#i-lock"/></svg>Ganti PIN</a>
+              <button id="btnLogout" class="danger"><svg class="i"><use href="#i-logout"/></svg>Keluar</button>
             </div>
           </div>
+        </div>
+      </header>
 
-          <!-- Keterangan (absen di luar area) -->
-          <div id="luarBox" class="luar-box hidden">
-            <label class="a-lbl" for="alasan"><svg class="lbl-ic"><use href="#i-list"/></svg>Keterangan Absensi</label>
-            <p id="luarText">Anda di luar area kantor. Absen tetap bisa diajukan, tetapi harus dikonfirmasi admin. Foto dan keterangan wajib diisi.</p>
-            <textarea id="alasan" class="inp" maxlength="300" rows="2" placeholder="Contoh: kunjungan ke outlet Limba atau rapat di kantor mitra"></textarea>
-          </div>
-
-          <!-- Foto -->
-          <div class="a-field">
-            <label class="a-lbl"><svg class="lbl-ic"><use href="#i-camera"/></svg>Foto Absensi <span id="fotoReq" class="req"></span></label>
-            <div class="cam" id="cam">
-              <video id="video" playsinline muted autoplay class="hidden"></video>
-              <img id="snap" class="hidden" alt="Foto absensi">
-              <div class="cam-empty" id="camEmpty">
-                <span class="cam-ic"><svg><use href="#i-camera"/></svg></span>
-                <b>Ambil Foto</b>
-                <small id="camHint">Pastikan foto jelas dan pencahayaan cukup. Foto diambil langsung dari kamera, lengkap dengan waktu dan koordinat.</small>
-                <button type="button" id="btnCam" class="btn btn-primary"><svg><use href="#i-camera"/></svg>Buka Kamera</button>
+      <main class="page">
+        <div class="absen-grid">
+          <!-- KIRI: form absen -->
+          <section class="panel">
+            <div class="clock-banner">
+              <div class="clock" id="clock">--:--:--</div>
+              <div class="cb-meta">
+                <span><svg class="i"><use href="#i-cal"/></svg><span id="date">—</span></span>
+                <span id="hdrLok"><svg class="i"><use href="#i-pin"/></svg><span>Mendeteksi lokasi…</span></span>
               </div>
             </div>
-            <div class="cam-actions" id="camActions">
-              <button type="button" id="btnFlip" class="btn btn-ghost btn-sm hidden">Ganti kamera</button>
-              <button type="button" id="btnShot" class="btn btn-primary hidden">Ambil foto</button>
-              <button type="button" id="btnRetake" class="btn btn-ghost btn-sm hidden">Ulangi foto</button>
-            </div>
-          </div>
 
-          <!-- PIN -->
-          <div class="a-field">
-            <label class="a-lbl" for="pin"><svg class="lbl-ic"><use href="#i-lock"/></svg>PIN</label>
-            <div class="a-input">
-              <input id="pin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Masukkan PIN Anda" autocomplete="off">
-              <button type="button" class="pin-eye" id="pinEye" aria-label="Tampilkan PIN"><svg><use href="#i-eye"/></svg></button>
+            <div class="me-card">
+              <span id="meFoto" class="av me-foto">—</span>
+              <div style="min-width:0">
+                <h2 id="meNama">—</h2>
+                <p id="meJab">—</p>
+                <div class="me-meta">
+                  <span><svg class="i"><use href="#i-idcard"/></svg><span id="meId">—</span></span>
+                  <span id="meDivWrap"><svg class="i"><use href="#i-building"/></svg><span id="meDiv">—</span></span>
+                  <span><svg class="i"><use href="#i-clock"/></svg><span id="meShift">—</span></span>
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div class="btn-row a-actions">
-            <button id="btnMasuk" class="btn btn-primary btn-lg" disabled><svg><use href="#i-in"/></svg>Absen Masuk</button>
-            <button id="btnPulang" class="btn btn-ghost btn-lg" disabled><svg><use href="#i-out"/></svg>Absen Pulang</button>
+            <div class="a-tiles">
+              <div><svg class="i"><use href="#i-login"/></svg><div><span>Jam masuk</span><b id="stMasuk">—</b></div></div>
+              <div><svg class="i"><use href="#i-logout"/></svg><div><span>Jam pulang</span><b id="stPulang">—</b></div></div>
+              <div><svg class="i"><use href="#i-okc"/></svg><div><span>Status</span><b id="stStatus">—</b></div></div>
+            </div>
+            <div id="stInfo" class="hint" style="margin-top:8px"></div>
+
+            <div id="lapSection" class="a-block hidden">
+              <label><svg class="i"><use href="#i-list"/></svg>Aktivitas / laporan kerja hari ini <span class="req" id="lapReq"></span></label>
+              <p class="lap-info" id="lapInfo"></p>
+              <div id="lapEditor"></div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnBawaan" style="margin-top:8px"><svg class="i"><use href="#i-refresh"/></svg>Muat pekerjaan belum selesai</button>
+            </div>
+
+            <div id="luarBox" class="luar-box hidden">
+              <label class="lbl" for="alasan" style="margin-top:0">Alasan absen di luar area kantor <span class="req">(wajib)</span></label>
+              <p id="luarText">Anda berada di luar area kantor. Absen akan dikonfirmasi admin.</p>
+              <textarea id="alasan" class="inp" maxlength="300" rows="2" placeholder="mis. kunjungan ke klien di …"></textarea>
+            </div>
+
+            <div class="lf-grid">
+              <div>
+                <label><svg class="i"><use href="#i-pin"/></svg>Lokasi GPS</label>
+                <div id="loc" class="loc">
+                  <svg class="i loc-ic"><use href="#i-pin"/></svg>
+                  <div class="loc-body"><b id="locTitle">Mendeteksi lokasi…</b><small id="locText">Izinkan akses lokasi di browser.</small><code id="locKoord"></code></div>
+                  <button type="button" class="icon-btn sm" id="btnLoc" title="Perbarui lokasi" aria-label="Perbarui lokasi"><svg class="i"><use href="#i-refresh"/></svg></button>
+                </div>
+              </div>
+              <div>
+                <label><svg class="i"><use href="#i-camera"/></svg>Foto absen <span class="req" id="fotoReq"></span></label>
+                <div class="foto-tiles" id="fotoTiles">
+                  <button type="button" class="foto-tile foto-add" id="btnCam"><svg class="i"><use href="#i-camera"/></svg>Ambil foto</button>
+                  <div class="foto-tile foto-empty">Waktu &amp; koordinat ditambahkan otomatis.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="a-actions">
+              <button class="btn btn-primary btn-lg" id="btnMasuk" disabled><svg class="i"><use href="#i-login"/></svg>Absen Masuk</button>
+              <button class="btn btn-ghost btn-lg" id="btnPulang" disabled><svg class="i"><use href="#i-logout"/></svg>Absen Pulang</button>
+            </div>
+          </section>
+
+          <!-- KANAN: ringkasan hari ini -->
+          <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+            <section class="panel">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-chart"/></svg>Ringkasan Aktivitas Hari Ini</h2></div>
+              <div class="today-kpis" id="ringkas"></div>
+            </section>
+            <section class="panel" style="padding-bottom:6px">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-users"/></svg>Data Absensi Hari Ini</h2><button class="link-btn hidden" id="btnSemua">Lihat semua<svg class="i"><use href="#i-right"/></svg></button></div>
+              <div class="table-scroll" style="margin:0 -20px">
+                <table>
+                  <thead><tr><th>Nama</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr></thead>
+                  <tbody id="hariIni"><tr><td colspan="4" class="loading-row">Memuat…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </div>
-
-        <footer class="a-foot">
-          <span>© <span id="footYear">2026</span> <span id="footOrg">VTEG</span> · Sistem Absensi Online</span>
-          <span class="a-foot-links"><a href="saya.html">Performa saya</a><a href="admin.html">Panel admin</a></span>
-        </footer>
-      </div>
-    </main>
+      </main>
+    </div>
   </div>
 
-  <div id="result" class="overlay hidden">
+  <!-- KAMERA -->
+  <div id="camSheet" class="cam-sheet hidden" role="dialog" aria-modal="true" aria-label="Ambil foto absen">
+    <div class="cam" id="cam"><video id="video" playsinline muted></video></div>
+    <div class="cam-hint" id="camHint">Membuka kamera…</div>
+    <div class="cam-actions">
+      <button class="btn btn-ghost" id="btnCamClose" aria-label="Tutup kamera"><svg class="i"><use href="#i-x"/></svg></button>
+      <button class="btn btn-primary" id="btnShot" disabled><svg class="i"><use href="#i-camera"/></svg>Ambil Foto</button>
+      <button class="btn btn-ghost" id="btnFlip" aria-label="Ganti kamera"><svg class="i"><use href="#i-flip"/></svg></button>
+    </div>
+  </div>
+
+  <!-- HASIL ABSEN -->
+  <div id="result" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rTitle">
     <div class="result-card">
-      <div id="rIcon" class="result-icon ok">✓</div>
-      <h2 id="rTitle">Berhasil</h2>
-      <div id="rTime" class="result-time">--:--</div>
+      <div class="result-icon" id="rIcon">✓</div>
+      <h2 id="rTitle">—</h2>
+      <div class="result-time" id="rTime"></div>
       <p id="rDesc"></p>
-      <button id="rClose" class="btn btn-primary btn-lg">Selesai</button>
+      <button class="btn btn-primary btn-lg" id="rClose">OK</button>
     </div>
   </div>
 
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261208c"></script>
-  <script src="api.js?v=20261208c"></script>
-  <script src="absen.js?v=20261208c"></script>
+  <script src="config.js?v=20261208d"></script>
+  <script src="api.js?v=20261208d"></script>
+  <script src="absen.js?v=20261208d"></script>
 </body>
 </html>

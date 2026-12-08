@@ -6,22 +6,23 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d1250">
+  <meta name="theme-color" content="#0b2563">
   <meta name="robots" content="noindex">
   <title>Panel Admin — Absensi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261208a">
+  <link rel="stylesheet" href="style.css?v=20261208d">
 </head>
 <body>
+  <script src="icons.js?v=20261208d"></script>
 
   <!-- LOGIN -->
   <section id="login" class="login-wrap hidden">
     <form id="loginForm" class="card login-card">
-      <img src="assets/logo.png" class="login-logo" alt="VTEG" height="76" style="height:76px;width:auto">
-      <h1>Panel Admin</h1>
-      <p class="muted" style="margin:0">Masuk untuk mengelola absensi dan karyawan.</p>
+      <img src="assets/logo.png" class="login-logo" alt="VTEG" height="64">
+      <h1 id="loginTitle">Panel Admin</h1>
+      <p class="muted" style="margin:0" id="loginSub">Masuk untuk mengelola absensi dan karyawan.</p>
       <div id="loginNotice" class="notice hidden" style="margin:14px 0 0"></div>
       <label class="lbl" for="password">Password</label>
       <input id="password" class="inp" type="password" autocomplete="current-password" required>
@@ -31,232 +32,361 @@
   </section>
 
   <!-- APP -->
-  <div id="app" class="hidden">
-    <header class="topbar">
-      <img src="assets/logo-mark-white.png" class="topbar-logo" alt="VTEG" height="32" style="height:32px;width:auto">
-      <div class="t"><span>Panel Admin</span><b id="tInstansi">—</b></div>
-      <a href="index.html" class="btn btn-ghost btn-sm" target="_blank">Halaman Absen</a>
-      <button id="btnLogout" class="btn btn-ghost btn-sm">Keluar</button>
-    </header>
-    <nav class="tabs">
-      <button class="tab active" data-tab="dashboard">Dashboard</button>
-      <button class="tab" data-tab="konfirmasi">Konfirmasi<span class="cnt hidden" id="kfCnt"></span></button>
-      <button class="tab" data-tab="absensi">Data Absensi</button>
-      <button class="tab" data-tab="laporan">Laporan Kerja</button>
-      <button class="tab" data-tab="karyawan">Karyawan</button>
-      <button class="tab" data-tab="jadwal">Jadwal Shift</button>
-      <button class="tab" data-tab="pengaturan">Pengaturan</button>
-    </nav>
+  <div id="app" class="shell hidden">
+    <aside class="side" id="side">
+      <div class="side-brand"><img src="assets/logo-mark-white.png" alt="VTEG"><b id="tInstansi">—</b></div>
+      <nav class="side-nav" aria-label="Menu utama">
+        <button class="nav-item active" data-tab="dashboard"><svg class="i"><use href="#i-home"/></svg><span>Dashboard</span></button>
+        <button class="nav-item" data-tab="konfirmasi"><svg class="i"><use href="#i-check"/></svg><span>Konfirmasi</span><span class="nav-cnt hidden" id="kfCnt"></span></button>
+        <button class="nav-item" data-tab="absensi"><svg class="i"><use href="#i-cal"/></svg><span>Data Absensi</span></button>
+        <button class="nav-item" data-tab="rekap"><svg class="i"><use href="#i-chart"/></svg><span>Laporan Absensi</span></button>
+        <button class="nav-item" data-tab="laporan"><svg class="i"><use href="#i-file"/></svg><span>Laporan Kerja</span></button>
+        <button class="nav-item" data-tab="karyawan" data-admin><svg class="i"><use href="#i-users"/></svg><span>Karyawan</span></button>
+        <button class="nav-item" data-tab="jadwal" data-admin><svg class="i"><use href="#i-calclock"/></svg><span>Jadwal Shift</span></button>
+        <button class="nav-item" data-tab="pengaturan" data-admin><svg class="i"><use href="#i-gear"/></svg><span>Pengaturan</span></button>
+      </nav>
+      <div class="side-foot" id="sideFoot">Sistem Absensi Online</div>
+    </aside>
+    <div class="side-backdrop" id="sideBackdrop"></div>
 
-    <main class="main">
-      <!-- DASHBOARD -->
-      <section id="tab-dashboard" class="tab-pane">
-        <div class="sec-head">
-          <div><h2>Dashboard</h2><p id="dTanggalLabel">—</p></div>
-          <div class="toolbar">
-            <input type="date" id="dTanggal" class="inp">
-            <button class="btn btn-ghost btn-sm" id="dToday">Hari ini</button>
-            <button class="btn btn-ghost btn-sm" id="dRefresh">Muat ulang</button>
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="btnMenu" aria-label="Buka/tutup menu"><svg class="i"><use href="#i-menu"/></svg></button>
+        <span class="top-title" id="topTitle">Dashboard</span>
+        <div class="top-right">
+          <div class="anchor">
+            <button class="icon-btn" id="btnBell" aria-label="Notifikasi" aria-haspopup="true"><svg class="i"><use href="#i-bell"/></svg><span class="bell-dot hidden" id="bellDot"></span></button>
+            <div class="pop notif-pop hidden" id="bellPop"></div>
+          </div>
+          <div class="anchor">
+            <button class="user-btn" id="btnUser" aria-haspopup="true"><span class="av" id="userAv">AD</span><span class="u-name" id="userName">Admin</span><svg class="i"><use href="#i-down"/></svg></button>
+            <div class="pop hidden" id="userPop">
+              <a href="index.html" target="_blank"><svg class="i"><use href="#i-login"/></svg>Halaman absen</a>
+              <button id="btnLogout" class="danger"><svg class="i"><use href="#i-logout"/></svg>Keluar</button>
+            </div>
           </div>
         </div>
-        <div class="stats" id="dStats"></div>
-        <div class="table-card">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Karyawan</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Keterangan</th><th></th></tr></thead>
-              <tbody id="dBody"><tr><td colspan="7" class="loading-row">Memuat…</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+      </header>
 
-      <!-- KONFIRMASI -->
-      <section id="tab-konfirmasi" class="tab-pane hidden">
-        <div class="sec-head">
-          <div><h2>Konfirmasi Absen</h2><p id="kfInfo">Absen di luar area kantor yang menunggu persetujuan.</p></div>
-          <div class="toolbar"><button class="btn btn-ghost btn-sm" id="kfRefresh">Muat ulang</button></div>
-        </div>
-        <div id="kfBody"><div class="empty">Memuat…</div></div>
-      </section>
-
-      <!-- ABSENSI -->
-      <section id="tab-absensi" class="tab-pane hidden">
-        <div class="sec-head">
-          <div><h2>Data Absensi</h2><p id="aInfo">Filter dan kelola semua catatan absensi.</p></div>
-          <div class="toolbar">
-            <button class="btn btn-primary btn-sm" id="aAdd">+ Tambah Manual</button>
-            <div class="dl-group"><span>Download</span><button class="btn btn-ghost btn-sm" id="aXlsx">Excel (.xlsx)</button><button class="btn btn-ghost btn-sm" id="aPdf">PDF</button></div>
+      <main class="page">
+        <!-- DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane">
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-home"/></svg></span>
+            <div class="ph-t"><h1>Dashboard</h1><p id="dTanggalLabel">—</p></div>
+            <div class="ph-actions">
+              <input type="date" id="dTanggal" class="inp" aria-label="Tanggal">
+              <button class="btn btn-ghost" id="dToday">Hari ini</button>
+              <button class="btn btn-ghost" id="dRefresh"><svg class="i"><use href="#i-refresh"/></svg>Muat ulang</button>
+            </div>
           </div>
-        </div>
-        <div class="toolbar" style="margin-bottom:14px">
-          <input type="date" id="aDari" class="inp" title="Dari tanggal">
-          <span class="muted">s/d</span>
-          <input type="date" id="aSampai" class="inp" title="Sampai tanggal">
-          <select id="aKaryawan" class="inp"><option value="">Semua karyawan</option></select>
-          <select id="aStatus" class="inp"><option value="">Semua status</option></select>
-          <button class="btn btn-dark btn-sm" id="aLoad">Tampilkan</button>
-        </div>
-        <div class="table-card">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Tanggal</th><th>Karyawan</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Lokasi</th><th>Keterangan</th><th></th></tr></thead>
-              <tbody id="aBody"><tr><td colspan="9" class="empty">Pilih rentang tanggal lalu klik Tampilkan.</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="rekap">
-          <h3>Rekap per Karyawan</h3>
-          <div class="table-card">
+          <div class="kpis" id="dStats"></div>
+          <div class="panel">
+            <div class="panel-head"><h2><svg class="i"><use href="#i-users"/></svg>Kehadiran Karyawan</h2></div>
             <div class="table-scroll">
               <table>
-                <thead><tr><th>Karyawan</th><th>Hadir</th><th>Terlambat</th><th>Total Telat</th><th>Dinas Luar</th><th>Izin</th><th>Sakit</th><th>Cuti</th><th>Alpa</th></tr></thead>
-                <tbody id="rBody"><tr><td colspan="9" class="empty">—</td></tr></tbody>
+                <thead><tr><th>Karyawan</th><th>Masuk</th><th>Pulang</th><th>Durasi</th><th>Status</th><th>Keterangan</th><th></th></tr></thead>
+                <tbody id="dBody"><tr><td colspan="7" class="loading-row">Memuat…</td></tr></tbody>
               </table>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- LAPORAN KERJA -->
-      <section id="tab-laporan" class="tab-pane hidden">
-        <div class="sec-head">
-          <div><h2>Laporan Kerja</h2><p id="lInfo">Pekerjaan harian yang dilaporkan karyawan.</p></div>
-          <div class="dl-group"><span>Download</span><button class="btn btn-ghost btn-sm" id="lXlsx">Excel (.xlsx)</button><button class="btn btn-ghost btn-sm" id="lPdf">PDF</button></div>
-        </div>
-        <div class="toolbar" style="margin-bottom:14px">
-          <input type="date" id="lDari" class="inp" title="Dari tanggal">
-          <span class="muted">s/d</span>
-          <input type="date" id="lSampai" class="inp" title="Sampai tanggal">
-          <select id="lKaryawan" class="inp"><option value="">Semua karyawan</option></select>
-          <button class="btn btn-dark btn-sm" id="lLoad">Tampilkan</button>
-        </div>
-        <div id="lMissing"></div>
-        <div id="lBody"><div class="empty">Memuat…</div></div>
-      </section>
-
-      <!-- KARYAWAN -->
-      <section id="tab-karyawan" class="tab-pane hidden">
-        <div class="sec-head">
-          <div><h2>Karyawan</h2><p id="kInfo">—</p></div>
-          <div class="toolbar">
-            <input id="kCari" class="inp" placeholder="Cari nama / ID / divisi…">
-            <button class="btn btn-primary btn-sm" id="kAdd">+ Tambah Karyawan</button>
+        <!-- KONFIRMASI -->
+        <section id="tab-konfirmasi" class="tab-pane hidden">
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-check"/></svg></span>
+            <div class="ph-t"><h1>Konfirmasi Absen</h1><p id="kfInfo">Absen di luar area kantor yang menunggu persetujuan.</p></div>
+            <div class="ph-actions"><button class="btn btn-ghost" id="kfRefresh"><svg class="i"><use href="#i-refresh"/></svg>Muat ulang</button></div>
           </div>
-        </div>
-        <div class="table-card">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>ID</th><th>Nama</th><th>Jabatan</th><th>Divisi</th><th>Shift</th><th>Status</th><th></th></tr></thead>
-              <tbody id="kBody"><tr><td colspan="7" class="loading-row">Memuat…</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+          <div id="kfBody"><div class="empty">Memuat…</div></div>
+        </section>
 
-      <!-- JADWAL SHIFT -->
-      <section id="tab-jadwal" class="tab-pane hidden">
-        <div class="sec-head">
-          <div><h2>Jadwal Shift</h2><p id="jInfo">Atur shift karyawan per tanggal (rotasi).</p></div>
-          <div class="toolbar">
-            <button class="btn btn-ghost btn-sm" id="jPrev" aria-label="Minggu sebelumnya">‹</button>
-            <b id="jLabel" style="min-width:170px;text-align:center">—</b>
-            <button class="btn btn-ghost btn-sm" id="jNext" aria-label="Minggu berikutnya">›</button>
-            <button class="btn btn-ghost btn-sm" id="jNow">Minggu ini</button>
-            <button class="btn btn-ghost btn-sm" id="jCopy">Salin minggu lalu</button>
-            <button class="btn btn-primary btn-sm" id="jSave" disabled>Simpan Jadwal</button>
-          </div>
-        </div>
-        <div id="jOff" class="notice hidden">Mode 2 shift belum aktif. Aktifkan di <b>Pengaturan → Jam Kerja</b>.</div>
-        <div class="table-card" id="jCard">
-          <div class="table-scroll">
-            <table class="jadwal-tbl"><thead id="jHead"></thead><tbody id="jBody"><tr><td class="loading-row">Memuat…</td></tr></tbody></table>
-          </div>
-        </div>
-        <div class="legend" style="margin-top:10px"><span><i class="lg-s1"></i><span id="jLg1">Shift 1</span></span><span><i class="lg-s2"></i><span id="jLg2">Shift 2</span></span><span><i class="lg-ov"></i>Berbeda dari shift default karyawan</span></div>
-      </section>
-
-      <!-- PENGATURAN -->
-      <section id="tab-pengaturan" class="tab-pane hidden">
-        <div class="sec-head"><div><h2>Pengaturan</h2><p>Jam kerja, lokasi kantor, dan keamanan.</p></div></div>
-        <form id="sForm" class="card settings-card">
-          <h3>Umum</h3>
-          <label class="lbl" for="s_nama">Nama instansi</label>
-          <input id="s_nama" class="inp" required>
-
-          <h3>Jam Kerja</h3>
-          <label class="lbl" for="s_shiftOn">Mode jam kerja</label>
-          <select id="s_shiftOn" class="inp"><option value="tidak">Satu jam kerja untuk semua karyawan</option><option value="ya">2 shift (jam kerja per shift)</option></select>
-          <div id="jamShift" class="hidden">
-            <div class="shift-set">
-              <div class="shift-row shift-head"><span></span><span>Nama shift</span><span>Masuk</span><span>Pulang</span><span>Toleransi (mnt)</span></div>
-              <div class="shift-row"><b class="shift-chip s-S1">1</b><input id="sh1_nama" class="inp" maxlength="30" placeholder="Pagi"><input id="sh1_masuk" type="time" class="inp"><input id="sh1_pulang" type="time" class="inp"><input id="sh1_tol" type="number" min="0" max="240" class="inp"></div>
-              <div class="shift-row"><b class="shift-chip s-S2">2</b><input id="sh2_nama" class="inp" maxlength="30" placeholder="Siang"><input id="sh2_masuk" type="time" class="inp"><input id="sh2_pulang" type="time" class="inp"><input id="sh2_tol" type="number" min="0" max="240" class="inp"></div>
+        <!-- DATA ABSENSI -->
+        <section id="tab-absensi" class="tab-pane hidden">
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-cal"/></svg></span>
+            <div class="ph-t"><h1>Riwayat Absensi</h1><p>Rekap data kehadiran karyawan.</p></div>
+            <div class="ph-actions">
+              <button class="btn btn-primary" id="aAdd" data-admin><svg class="i"><use href="#i-plus"/></svg>Tambah Manual</button>
+              <button class="btn btn-ghost" id="aXlsx"><svg class="i"><use href="#i-xls"/></svg>Unduh Excel</button>
+              <button class="btn btn-ghost" id="aPdf"><svg class="i"><use href="#i-pdf"/></svg>Unduh PDF</button>
             </div>
-            <div class="hint">Shift default diatur per karyawan (menu Karyawan); pergantian per tanggal di menu <b>Jadwal Shift</b>. Jam pulang lebih kecil dari jam masuk (mis. 22:00–06:00) = shift melewati tengah malam.</div>
           </div>
-          <div class="form-grid" id="jamUmum">
-            <div><label class="lbl" for="s_masuk">Jam masuk</label><input id="s_masuk" type="time" class="inp" required></div>
-            <div><label class="lbl" for="s_pulang">Jam pulang</label><input id="s_pulang" type="time" class="inp" required></div>
-            <div class="full"><label class="lbl" for="s_tol">Toleransi keterlambatan (menit)</label><input id="s_tol" type="number" min="0" max="240" class="inp" required>
-              <div class="hint">Absen masuk setelah jam masuk + toleransi dicatat sebagai Terlambat.</div></div>
+          <div class="kpis" id="aStats"></div>
+          <div class="panel filters">
+            <div class="f-span"><label class="lbl">Periode</label>
+              <div class="toolbar" style="flex-wrap:nowrap"><input type="date" id="aDari" class="inp" aria-label="Dari tanggal"><input type="date" id="aSampai" class="inp" aria-label="Sampai tanggal"></div></div>
+            <div><label class="lbl" for="aKaryawan">Karyawan</label><select id="aKaryawan" class="inp"><option value="">Semua karyawan</option></select></div>
+            <div><label class="lbl" for="aShift">Shift</label><select id="aShift" class="inp"><option value="">Semua shift</option></select></div>
+            <div><label class="lbl" for="aStatus">Status</label><select id="aStatus" class="inp"><option value="">Semua status</option></select></div>
+            <div><label class="lbl" for="aLokasi">Lokasi</label><select id="aLokasi" class="inp"><option value="">Semua lokasi</option><option value="dalam">Di area kantor</option><option value="luar">Di luar area</option><option value="tanpa">Tanpa lokasi</option></select></div>
+            <div class="f-act"><button class="btn btn-primary" id="aLoad"><svg class="i"><use href="#i-filter"/></svg>Terapkan</button><button class="btn btn-ghost" id="aReset"><svg class="i"><use href="#i-refresh"/></svg>Reset</button></div>
           </div>
-
-          <h3>Lokasi Kantor</h3>
-          <div class="form-grid">
-            <div><label class="lbl" for="s_lat">Latitude</label><input id="s_lat" class="inp" placeholder="0.5435"></div>
-            <div><label class="lbl" for="s_lng">Longitude</label><input id="s_lng" class="inp" placeholder="123.0568"></div>
-            <div class="full"><button type="button" class="btn btn-ghost btn-sm" id="sMyLoc" style="margin-top:10px">Gunakan lokasi saya sekarang</button></div>
-            <div class="full"><label class="lbl" for="s_luar">Absen di luar radius</label>
-              <select id="s_luar" class="inp"><option value="konfirmasi">Boleh diajukan, wajib dikonfirmasi admin</option><option value="tolak">Ditolak</option></select>
-              <div class="hint">Jika boleh diajukan: karyawan wajib foto lokasi + menulis alasan, lalu admin menyetujui/menolak di menu Konfirmasi.</div></div>
-            <div class="full"><label class="lbl" for="s_rad">Radius absen (meter)</label><input id="s_rad" type="number" min="0" class="inp" required>
-              <div class="hint">0 = absen bisa dari mana saja (lokasi tetap dicatat bila diizinkan). Disarankan 100–200 m.</div></div>
+          <div class="toolbar" style="margin-bottom:12px">
+            <div class="has-ic" style="width:340px;max-width:100%"><svg class="i"><use href="#i-search"/></svg><input id="aCari" class="inp" placeholder="Cari nama atau ID karyawan…"></div>
           </div>
-
-          <h3>Foto &amp; GPS</h3>
-          <div class="form-grid">
-            <div><label class="lbl" for="s_foto">Foto lokasi saat absen</label>
-              <select id="s_foto" class="inp"><option value="ya">Wajib</option><option value="tidak">Opsional</option></select></div>
-            <div><label class="lbl" for="s_acc">Akurasi GPS maksimal (meter)</label><input id="s_acc" type="number" min="0" max="5000" class="inp" required></div>
-            <div class="full hint">Foto disimpan di Google Drive folder “Foto Absensi” milik akun Apps Script. Akurasi hanya dicek bila radius &gt; 0; 0 = tidak dicek. Disarankan 50–100 m.</div>
+          <div class="table-card">
+            <div class="table-scroll">
+              <table class="tbl-navy">
+                <thead><tr><th class="c">No</th><th>Tanggal</th><th>Karyawan</th><th>Shift</th><th><svg class="i"><use href="#i-login"/></svg>Masuk</th><th><svg class="i"><use href="#i-logout"/></svg>Pulang</th><th><svg class="i"><use href="#i-clock"/></svg>Durasi</th><th>Status</th><th><svg class="i"><use href="#i-pin"/></svg>Validasi Lokasi</th><th class="c">Aksi</th></tr></thead>
+                <tbody id="aBody"><tr><td colspan="10" class="empty">Memuat…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="pager" id="aPager"></div>
           </div>
+        </section>
 
-          <h3>Laporan Kerja</h3>
-          <div class="form-grid">
-            <div><label class="lbl" for="s_lap">Laporan saat absen pulang</label>
-              <select id="s_lap" class="inp"><option value="tidak">Opsional</option><option value="ya">Wajib</option></select></div>
-            <div><label class="lbl" for="s_laphari">Batas isi / ubah laporan (hari)</label><input id="s_laphari" type="number" min="1" max="31" class="inp" required></div>
-            <div class="full hint">Contoh 3 = karyawan bisa mengisi laporan hari ini dan 2 hari sebelumnya lewat halaman Performa Saya. Lewat dari itu, laporan terkunci.</div>
+        <!-- LAPORAN ABSENSI -->
+        <section id="tab-rekap" class="tab-pane hidden">
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-cal"/></svg></span>
+            <div class="ph-t"><h1>Laporan Absensi</h1><p>Rekap kehadiran karyawan, statistik, dan analisis periode kerja.</p></div>
+            <div class="ph-actions">
+              <label class="sel-box"><svg class="i"><use href="#i-cal"/></svg><div><small>Periode</small><input type="month" id="rBulan" class="inp" aria-label="Periode"></div></label>
+              <label class="sel-box"><svg class="i"><use href="#i-layers"/></svg><div><small>Divisi</small><select id="rDivisi" class="inp" aria-label="Divisi"><option value="">Semua divisi</option></select></div></label>
+              <div class="anchor">
+                <button class="btn btn-primary" id="rExport" aria-haspopup="true"><svg class="i"><use href="#i-download"/></svg>Export Laporan<svg class="i"><use href="#i-down"/></svg></button>
+                <div class="pop hidden" id="rExportPop">
+                  <button data-fmt="xlsx"><svg class="i"><use href="#i-xls"/></svg>Excel (.xlsx)</button>
+                  <button data-fmt="pdf"><svg class="i"><use href="#i-pdf"/></svg>PDF</button>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <h3>Keamanan</h3>
-          <label class="lbl" for="s_pw">Password admin baru</label>
-          <input id="s_pw" type="password" class="inp" placeholder="Kosongkan jika tidak diganti" autocomplete="new-password">
-          <label class="lbl" for="s_pw2">Ulangi password baru</label>
-          <input id="s_pw2" type="password" class="inp" autocomplete="new-password">
-
-          <h3>Panel Pantau (hanya lihat)</h3>
-          <div class="hint" style="margin-top:8px">Untuk atasan/supervisor: hanya bisa melihat Dashboard kehadiran, Data Absensi, dan Laporan Kerja — tanpa tambah, edit, hapus, data karyawan, atau pengaturan. Alamat: <a href="pantau.html" target="_blank" id="pantauLink">pantau.html</a></div>
-          <div id="pantauStatus" class="badge b-none" style="margin-top:10px">—</div>
-          <div class="form-grid">
-            <div><label class="lbl" for="s_ppw">Password Panel Pantau baru</label><input id="s_ppw" type="password" class="inp" placeholder="Kosongkan jika tidak diganti" autocomplete="new-password"></div>
-            <div><label class="lbl" for="s_ppw2">Ulangi password</label><input id="s_ppw2" type="password" class="inp" autocomplete="new-password"></div>
-            <div class="full"><label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;cursor:pointer"><input type="checkbox" id="s_pnon"> Nonaktifkan Panel Pantau (semua yang sedang masuk akan keluar)</label></div>
+          <div class="kpis" id="rStats"></div>
+          <div class="grid-3">
+            <div class="panel">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-chart"/></svg>Tren Kehadiran Bulanan</h2></div>
+              <div id="rTren"></div>
+              <div class="legend"><span><i style="background:linear-gradient(180deg,#93c5fd,#3b82f6)"></i>Tingkat kehadiran</span><span><i style="background:var(--primary);height:3px;border-radius:2px"></i>Tren</span><span><i style="background:none;border-top:2px dashed var(--ok);height:0;border-radius:0"></i>Target 90%</span></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-pie"/></svg>Komposisi Kehadiran</h2></div>
+              <div id="rDonut" class="donut-wrap"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-gauge"/></svg>Ketepatan Waktu</h2></div>
+              <div id="rGauge" class="gauge"></div>
+            </div>
           </div>
+          <div class="grid-lap">
+            <div class="panel">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-calcheck"/></svg>Ringkasan Absensi</h2></div>
+              <div class="table-scroll"><table><thead><tr><th>Kategori</th><th class="c">Jumlah (Hari)</th><th class="c">Persentase</th></tr></thead><tbody id="rRingkas"></tbody></table></div>
+            </div>
+            <div class="panel" style="padding-bottom:0">
+              <div class="panel-head"><h2><svg class="i"><use href="#i-users"/></svg>Rekap Absensi per Karyawan</h2>
+                <div class="has-ic" style="width:280px;max-width:100%"><svg class="i"><use href="#i-search"/></svg><input id="rCari" class="inp" placeholder="Cari nama atau ID karyawan…"></div></div>
+              <div class="table-scroll"><table>
+                <thead><tr><th class="c">No</th><th>ID</th><th>Nama Karyawan</th><th>Divisi</th><th class="c">Hadir</th><th class="c">Terlambat</th><th class="c">Izin</th><th class="c">Sakit</th><th class="c">Cuti</th><th class="c">Alpa</th><th class="c">Tingkat Kehadiran</th></tr></thead>
+                <tbody id="rBody"><tr><td colspan="11" class="empty">Memuat…</td></tr></tbody>
+              </table></div>
+              <div class="pager" id="rPager" style="margin:0 -20px"></div>
+            </div>
+          </div>
+        </section>
 
-          <div class="form-actions"><button class="btn btn-primary" type="submit" id="sSave">Simpan Pengaturan</button></div>
-        </form>
-      </section>
-    </main>
+        <!-- LAPORAN KERJA -->
+        <section id="tab-laporan" class="tab-pane hidden">
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-file"/></svg></span>
+            <div class="ph-t"><h1>Laporan Kerja</h1><p id="lInfo">Pekerjaan harian yang dilaporkan karyawan.</p></div>
+            <div class="ph-actions">
+              <button class="btn btn-ghost" id="lXlsx"><svg class="i"><use href="#i-xls"/></svg>Unduh Excel</button>
+              <button class="btn btn-ghost" id="lPdf"><svg class="i"><use href="#i-pdf"/></svg>Unduh PDF</button>
+            </div>
+          </div>
+          <div class="panel filters">
+            <div class="f-span"><label class="lbl">Periode</label><div class="toolbar" style="flex-wrap:nowrap"><input type="date" id="lDari" class="inp" aria-label="Dari tanggal"><input type="date" id="lSampai" class="inp" aria-label="Sampai tanggal"></div></div>
+            <div><label class="lbl" for="lKaryawan">Karyawan</label><select id="lKaryawan" class="inp"><option value="">Semua karyawan</option></select></div>
+            <div class="f-act"><button class="btn btn-primary" id="lLoad"><svg class="i"><use href="#i-filter"/></svg>Tampilkan</button></div>
+          </div>
+          <div id="lMissing"></div>
+          <div id="lBody"><div class="empty">Memuat…</div></div>
+        </section>
+
+        <!-- KARYAWAN -->
+        <section id="tab-karyawan" class="tab-pane hidden" data-admin>
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-users"/></svg></span>
+            <div class="ph-t"><h1>Karyawan</h1><p id="kInfo">—</p></div>
+            <div class="ph-actions">
+              <div class="has-ic" style="width:260px;max-width:100%"><svg class="i"><use href="#i-search"/></svg><input id="kCari" class="inp" placeholder="Cari nama / ID / divisi…"></div>
+              <button class="btn btn-primary" id="kAdd"><svg class="i"><use href="#i-plus"/></svg>Tambah Karyawan</button>
+            </div>
+          </div>
+          <div class="table-card">
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Karyawan</th><th>ID</th><th>Jabatan</th><th>Divisi</th><th>Shift</th><th>Status</th><th class="c">Aksi</th></tr></thead>
+                <tbody id="kBody"><tr><td colspan="7" class="loading-row">Memuat…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROFIL KARYAWAN -->
+        <section id="tab-profil" class="tab-pane hidden" data-admin>
+          <div class="crumb"><svg class="i"><use href="#i-home"/></svg><svg class="i"><use href="#i-right"/></svg><a data-goto="karyawan">Karyawan</a><svg class="i"><use href="#i-right"/></svg><span>Profil Karyawan</span></div>
+          <div class="page-head" style="margin-bottom:14px">
+            <div class="ph-t"><h1>Profil Karyawan</h1></div>
+            <div class="ph-actions">
+              <button class="btn btn-ghost" id="pPin"><svg class="i"><use href="#i-lock"/></svg>Ubah PIN</button>
+              <button class="btn btn-primary" id="pEdit"><svg class="i"><use href="#i-edit"/></svg>Edit Profil</button>
+            </div>
+          </div>
+          <div class="hero" id="pHero"></div>
+          <div class="tabs" role="tablist">
+            <button class="on" data-ptab="profil"><svg class="i"><use href="#i-user"/></svg>Profil</button>
+            <button data-ptab="absensi"><svg class="i"><use href="#i-cal"/></svg>Absensi</button>
+            <button data-ptab="kerja"><svg class="i"><use href="#i-file"/></svg>Laporan Kerja</button>
+          </div>
+          <div id="pBody"></div>
+        </section>
+
+        <!-- JADWAL SHIFT -->
+        <section id="tab-jadwal" class="tab-pane hidden" data-admin>
+          <div class="page-head">
+            <span class="ph-ic"><svg class="i"><use href="#i-calclock"/></svg></span>
+            <div class="ph-t"><h1>Jadwal Shift</h1><p id="jInfo">Atur shift karyawan per tanggal (rotasi).</p></div>
+            <div class="ph-actions">
+              <button class="btn btn-ghost btn-sm" id="jPrev" aria-label="Minggu sebelumnya"><svg class="i"><use href="#i-left"/></svg></button>
+              <b id="jLabel" style="min-width:160px;text-align:center">—</b>
+              <button class="btn btn-ghost btn-sm" id="jNext" aria-label="Minggu berikutnya"><svg class="i"><use href="#i-right"/></svg></button>
+              <button class="btn btn-ghost" id="jNow">Minggu ini</button>
+              <button class="btn btn-ghost" id="jCopy">Salin minggu lalu</button>
+              <button class="btn btn-primary" id="jSave" disabled><svg class="i"><use href="#i-save"/></svg>Simpan Jadwal</button>
+            </div>
+          </div>
+          <div id="jOff" class="notice hidden">Mode 2 shift belum aktif. Aktifkan di <b>Pengaturan → Jam Kerja &amp; Shift</b>.</div>
+          <div class="table-card" id="jCard">
+            <div class="table-scroll"><table class="jadwal-tbl"><thead id="jHead"></thead><tbody id="jBody"><tr><td class="loading-row">Memuat…</td></tr></tbody></table></div>
+          </div>
+          <div class="legend" style="justify-content:flex-start"><span><i class="lg-s1"></i><span id="jLg1">Shift 1</span></span><span><i class="lg-s2"></i><span id="jLg2">Shift 2</span></span><span><i class="lg-ov"></i>Berbeda dari shift default karyawan</span></div>
+        </section>
+
+        <!-- PENGATURAN -->
+        <section id="tab-pengaturan" class="tab-pane hidden" data-admin>
+          <div class="page-head">
+            <div class="ph-t"><h1>Pengaturan Sistem</h1></div>
+            <div class="ph-actions">
+              <button class="btn btn-ghost" id="sReset" type="button"><svg class="i"><use href="#i-undo"/></svg>Reset Default</button>
+              <button class="btn btn-primary" id="sSave" type="submit" form="sForm"><svg class="i"><use href="#i-save"/></svg>Simpan Perubahan</button>
+            </div>
+          </div>
+          <div class="set-layout">
+            <aside class="set-nav">
+              <h3><svg class="i"><use href="#i-gear"/></svg>Pengaturan</h3>
+              <p>Kelola konfigurasi sistem absensi.</p>
+              <nav class="side-nav" style="padding:0">
+                <a class="nav-item active" href="#set-umum"><svg class="i"><use href="#i-building"/></svg><span>Umum</span></a>
+                <a class="nav-item" href="#set-jam"><svg class="i"><use href="#i-calclock"/></svg><span>Jam Kerja &amp; Shift</span></a>
+                <a class="nav-item" href="#set-lokasi"><svg class="i"><use href="#i-pin"/></svg><span>Lokasi Kantor</span></a>
+                <a class="nav-item" href="#set-absen"><svg class="i"><use href="#i-camera"/></svg><span>Absensi &amp; Foto</span></a>
+                <a class="nav-item" href="#set-aman"><svg class="i"><use href="#i-lock"/></svg><span>Keamanan</span></a>
+                <a class="nav-item" href="#set-tampil"><svg class="i"><use href="#i-monitor"/></svg><span>Tampilan</span></a>
+                <a class="nav-item" href="#set-pantau"><svg class="i"><use href="#i-shield"/></svg><span>Panel Pantau</span></a>
+              </nav>
+            </aside>
+            <form id="sForm" class="set-grid" novalidate>
+              <div class="set-col">
+                <div class="panel" id="set-umum">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-building"/></svg>Pengaturan Umum</h2></div>
+                  <div class="set-row"><label for="s_nama">Nama perusahaan</label><input id="s_nama" class="inp" required></div>
+                  <div class="set-row"><label for="s_tol">Toleransi keterlambatan</label><div class="unit"><input id="s_tol" type="number" min="0" max="240" class="inp"> menit</div></div>
+                  <div class="set-row"><label for="s_tolp">Toleransi kepulangan awal</label><div class="unit"><input id="s_tolp" type="number" min="0" max="240" class="inp"> menit</div></div>
+                  <div class="hint">Toleransi keterlambatan berlaku untuk mode satu jam kerja (mode 2 shift memakai toleransi per shift). Pulang sebelum jam pulang dikurangi toleransi kepulangan dicatat sebagai pulang awal.</div>
+                </div>
+
+                <div class="panel" id="set-jam">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-calclock"/></svg>Jam Kerja &amp; Shift</h2></div>
+                  <div class="set-row"><label for="s_shiftOn">Mode jam kerja</label>
+                    <select id="s_shiftOn" class="inp"><option value="tidak">Satu jam kerja untuk semua</option><option value="ya">2 shift (jam kerja per shift)</option></select></div>
+                  <div id="jamUmum" class="set-row"><label>Jam kerja</label><div class="unit"><input id="s_masuk" type="time" class="inp" aria-label="Jam masuk"> sampai <input id="s_pulang" type="time" class="inp" aria-label="Jam pulang"></div></div>
+                  <div id="jamShift" class="hidden">
+                    <div class="table-scroll"><table class="shift-tbl">
+                      <thead><tr><th>Shift</th><th>Nama shift</th><th>Jam masuk</th><th>Jam pulang</th><th>Toleransi (mnt)</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="shift-no">1</span></td><td><input id="sh1_nama" class="inp" maxlength="30"></td><td><input id="sh1_masuk" type="time" class="inp"></td><td><input id="sh1_pulang" type="time" class="inp"></td><td><input id="sh1_tol" type="number" min="0" max="240" class="inp"></td></tr>
+                        <tr><td><span class="shift-no s2">2</span></td><td><input id="sh2_nama" class="inp" maxlength="30"></td><td><input id="sh2_masuk" type="time" class="inp"></td><td><input id="sh2_pulang" type="time" class="inp"></td><td><input id="sh2_tol" type="number" min="0" max="240" class="inp"></td></tr>
+                      </tbody>
+                    </table></div>
+                    <div class="hint">Shift default diatur per karyawan; pergantian per tanggal di menu Jadwal Shift. Jam pulang lebih kecil dari jam masuk (mis. 22:00–06:00) = shift melewati tengah malam.</div>
+                  </div>
+                </div>
+
+                <div class="panel" id="set-lokasi">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-pin"/></svg>Lokasi Kantor (Geofencing)</h2>
+                    <label class="switch" title="Batasi absen ke area kantor"><input type="checkbox" id="s_geo" aria-label="Aktifkan batas lokasi kantor"><span></span></label></div>
+                  <div id="geoOn">
+                    <div class="set-row"><label for="s_rad">Radius lokasi absensi</label><div class="unit"><input id="s_rad" type="number" min="1" class="inp"> meter</div></div>
+                    <div class="set-row"><label for="s_acc">Akurasi GPS maksimal</label><div class="unit"><input id="s_acc" type="number" min="0" max="5000" class="inp"> meter (0 = tidak dicek)</div></div>
+                    <div class="set-row"><label for="s_luar">Absen di luar radius</label>
+                      <select id="s_luar" class="inp"><option value="konfirmasi">Boleh diajukan, wajib dikonfirmasi admin</option><option value="tolak">Ditolak</option></select></div>
+                  </div>
+                  <div class="kantor-box" id="kantorBox" style="margin-top:8px">
+                    <svg class="i"><use href="#i-okc"/></svg>
+                    <div><b>Lokasi Kantor</b><small id="kantorTxt">Belum diatur</small></div>
+                    <button type="button" class="btn btn-ghost btn-sm" id="kantorEdit"><svg class="i"><use href="#i-map"/></svg>Ubah Lokasi</button>
+                  </div>
+                  <div id="kantorForm" class="hidden" style="margin-top:10px">
+                    <div class="form-grid">
+                      <div><label class="lbl" for="s_lat">Latitude</label><input id="s_lat" class="inp" placeholder="0.5435"></div>
+                      <div><label class="lbl" for="s_lng">Longitude</label><input id="s_lng" class="inp" placeholder="123.0568"></div>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" id="sMyLoc" style="margin-top:10px"><svg class="i"><use href="#i-target"/></svg>Gunakan lokasi saya sekarang</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-col">
+                <div class="panel" id="set-absen">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-calcheck"/></svg>Pengaturan Absensi</h2></div>
+                  <div class="set-tog"><svg class="i"><use href="#i-camera"/></svg><div><b>Wajib foto absensi</b><small>Karyawan wajib mengambil foto saat absen masuk dan pulang.</small></div><label class="switch"><input type="checkbox" id="s_foto" aria-label="Wajib foto"><span></span></label></div>
+                  <div class="set-tog"><svg class="i"><use href="#i-monitor"/></svg><div><b>Kualitas foto</b></div>
+                    <div class="seg"><label><input type="radio" name="s_kual" value="standar">Standar (±720p)</label><label><input type="radio" name="s_kual" value="tinggi">Tinggi (±1080p)</label></div></div>
+                  <div class="set-tog"><svg class="i"><use href="#i-file"/></svg><div><b>Wajib laporan kerja</b><small>Laporan kerja harus diisi saat absen pulang.</small></div><label class="switch"><input type="checkbox" id="s_lap" aria-label="Wajib laporan kerja"><span></span></label></div>
+                  <div class="set-row"><label for="s_laphari">Batas isi/ubah laporan</label><div class="unit"><input id="s_laphari" type="number" min="1" max="31" class="inp"> hari (termasuk hari ini)</div></div>
+                </div>
+
+                <div class="panel" id="set-aman">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-lock"/></svg>Keamanan (PIN &amp; Password)</h2></div>
+                  <div class="set-row"><label for="s_pinmin">Panjang PIN minimal</label>
+                    <select id="s_pinmin" class="inp" style="max-width:200px"><option value="4">4 digit</option><option value="5">5 digit</option><option value="6">6 digit</option></select></div>
+                  <div class="hint" style="margin-top:-4px">Berlaku untuk PIN baru & penggantian PIN. PIN lama tetap bisa dipakai.</div>
+                  <div class="set-row"><label for="s_pw">Password admin baru</label><input id="s_pw" type="password" class="inp" placeholder="Kosongkan jika tidak diganti" autocomplete="new-password"></div>
+                  <div class="set-row"><label for="s_pw2">Ulangi password</label><input id="s_pw2" type="password" class="inp" autocomplete="new-password"></div>
+                </div>
+
+                <div class="panel" id="set-tampil">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-monitor"/></svg>Tampilan</h2></div>
+                  <div class="set-row"><label>Tema tampilan</label>
+                    <div class="seg"><label><input type="radio" name="s_tema" value="terang"><svg class="i"><use href="#i-sun"/></svg>Terang</label><label><input type="radio" name="s_tema" value="gelap"><svg class="i"><use href="#i-moon"/></svg>Gelap</label><label><input type="radio" name="s_tema" value="otomatis"><svg class="i"><use href="#i-monitor"/></svg>Otomatis</label></div></div>
+                  <div class="hint">Berlaku untuk halaman absen, Performa Saya, panel admin & Panel Pantau. Otomatis = mengikuti pengaturan perangkat.</div>
+                </div>
+
+                <div class="panel" id="set-pantau">
+                  <div class="panel-head"><h2><svg class="i"><use href="#i-shield"/></svg>Panel Pantau (hanya lihat)</h2><span id="pantauStatus" class="badge b-none">—</span></div>
+                  <div class="hint" style="margin-top:-6px">Untuk atasan/supervisor: hanya melihat dashboard, data absensi, laporan absensi & laporan kerja. Alamat: <a href="pantau.html" target="_blank">pantau.html</a></div>
+                  <div class="set-row"><label for="s_ppw">Password baru</label><input id="s_ppw" type="password" class="inp" placeholder="Kosongkan jika tidak diganti" autocomplete="new-password"></div>
+                  <div class="set-row"><label for="s_ppw2">Ulangi password</label><input id="s_ppw2" type="password" class="inp" autocomplete="new-password"></div>
+                  <label class="chk"><input type="checkbox" id="s_pnon">Nonaktifkan Panel Pantau (semua yang sedang masuk akan keluar)</label>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
-  <!-- MODAL -->
   <div id="modalWrap" class="overlay hidden"><div class="modal" id="modal"></div></div>
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261208a"></script>
-  <script src="api.js?v=20261208a"></script>
-  <script src="export.js?v=20261208a"></script>
-  <script src="admin.js?v=20261208a"></script>
+  <script src="config.js?v=20261208d"></script>
+  <script src="api.js?v=20261208d"></script>
+  <script src="export.js?v=20261208d"></script>
+  <script src="admin.js?v=20261208d"></script>
 </body>
 </html>

@@ -81,9 +81,17 @@ const U = {
     return 2 * R * Math.asin(Math.sqrt(a));
   },
   badge(status) {
-    if (!status) return '<span class="badge b-none">Belum absen</span>';
-    const cls = { 'Hadir': 'b-ok', 'Terlambat': 'b-late', 'Dinas Luar': 'b-info', 'Izin': 'b-info', 'Sakit': 'b-warn', 'Cuti': 'b-info', 'Alpa': 'b-bad' }[status] || 'b-none';
-    return `<span class="badge ${cls}">${U.esc(status)}</span>`;
+    const ik = n => (window.ikon ? window.ikon(n) : '');
+    if (!status) return `<span class="badge b-none">${ik('minus')}Belum absen</span>`;
+    const [cls, ic] = { 'Hadir': ['b-ok', 'okc'], 'Terlambat': ['b-late', 'clock'], 'Dinas Luar': ['b-info', 'brief'], 'Izin': ['b-info', 'brief'],
+      'Sakit': ['b-warn', 'bed'], 'Cuti': ['b-info', 'plane'], 'Alpa': ['b-bad', 'xc'] }[status] || ['b-none', 'minus'];
+    return `<span class="badge ${cls}">${ik(ic)}${U.esc(status)}</span>`;
+  },
+  // Avatar inisial (warna tetap per nama)
+  inisial(nama) { return String(nama || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?'; },
+  avatar(nama, cls) {
+    let h = 0; String(nama || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) % 360; });
+    return `<span class="av${cls ? ' ' + cls : ''}" style="--h:${h}">${U.esc(U.inisial(nama))}</span>`;
   },
   // Badge status konfirmasi absen di luar area kantor
   verif(r) {
@@ -196,5 +204,59 @@ const Lap = {
     if (!lap || (!lap.items.length && !lap.catatan)) return '<p class="muted" style="margin:0;font-size:13px">Belum ada laporan kerja.</p>';
     return `<ol class="lap-view">${lap.items.map(it => `<li><span>${U.esc(it.t)}</span>${Lap.badge(it.s)}${Lap.tag(it, lap.tanggal)}</li>`).join('')}</ol>
       ${lap.catatan ? `<div class="lap-note"><b>Catatan / rencana:</b> ${U.esc(lap.catatan)}</div>` : ''}`;
+  }
+};
+
+// Tema tampilan: terang | gelap | otomatis (mengikuti perangkat). Disimpan di perangkat & diterapkan saat halaman dibuka.
+const Tema = {
+  set(t) {
+    if (!t) return;
+    U.store.set('tema', t);
+    const gelap = t === 'gelap' || (t === 'otomatis' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = gelap ? 'gelap' : 'terang';
+  }
+};
+
+// Kerangka halaman karyawan: sidebar (lipat di desktop, laci di ponsel) & menu pengguna
+const Shell = {
+  init() {
+    const shell = document.querySelector('.shell');
+    if (!shell) return;
+    if (U.store.get('side_mini') === '1') shell.classList.add('mini');
+    const menu = document.getElementById('btnMenu');
+    menu && menu.addEventListener('click', () => {
+      if (window.innerWidth > 1024) { shell.classList.toggle('mini'); U.store.set('side_mini', shell.classList.contains('mini') ? '1' : '0'); }
+      else shell.classList.toggle('open');
+    });
+    const bd = document.getElementById('sideBackdrop');
+    bd && bd.addEventListener('click', () => shell.classList.remove('open'));
+    const btn = document.getElementById('btnUser'), pop = document.getElementById('userPop');
+    btn && pop && btn.addEventListener('click', e => {
+      e.stopPropagation();
+      pop.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', !pop.classList.contains('hidden'));
+    });
+    document.addEventListener('click', e => { if (pop && !e.target.closest('.pop')) pop.classList.add('hidden'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { pop && pop.classList.add('hidden'); shell.classList.remove('open'); } });
+  },
+  // Avatar pengguna di topbar: foto profil bila ada, selain itu inisial
+  user(nama, foto) {
+    const av = document.getElementById('userAv'), nm = document.getElementById('userName');
+    if (nm) nm.textContent = String(nama || '').split(' ').slice(0, 2).join(' ');
+    if (!av) return;
+    av.outerHTML = foto ? `<img id="userAv" class="u-foto" src="${foto}" alt="" width="38" height="38">` : U.avatar(nama).replace('<span class="av"', '<span id="userAv" class="av"');
+  },
+  // Foto profil karyawan login, disimpan di perangkat agar tidak diunduh ulang
+  async foto(k, emp) {
+    if (!k || !k.foto) { U.store.del('emp_foto'); return null; }
+    try {
+      const c = JSON.parse(U.store.get('emp_foto') || 'null');
+      if (c && c.id === k.id && c.file === k.foto) return c.data;
+    } catch (e) {}
+    try {
+      const r = await emp('fotoProfilSaya');
+      U.store.set('emp_foto', JSON.stringify({ id: k.id, file: k.foto, data: r.data }));
+      return r.data;
+    } catch (e) { return null; }
   }
 };

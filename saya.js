@@ -3,6 +3,13 @@
   const $ = id => document.getElementById(id);
   const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const S = { token: U.store.get('emp_token'), bulan: U.isoDate(new Date()).slice(0, 7), data: null, foto: new Map() };
+  Shell.init();
+  // Tema & nama perusahaan dari pengaturan server
+  API.configured() && API.call('info').then(i => {
+    Tema.set(i.tema);
+    $('sideOrg').textContent = $('instansi').textContent = i.nama_instansi;
+    S.pinMin = i.pin_min || 4;
+  }).catch(() => {});
 
   const show = el => el.classList.remove('hidden');
   const hide = el => el.classList.add('hidden');
@@ -42,9 +49,10 @@
   }
 
   function logoutLocal() {
-    S.token = null; S.data = null; S.foto.clear();
+    S.token = null; S.data = null; S.foto.clear(); S.fotoDimuat = false;
     L.init = false; L.dirty = false; L.tgl = null;
     U.store.del('emp_token');
+    U.store.del('emp_foto');
     showLogin();
   }
 
@@ -61,6 +69,7 @@
       $('lPin').value = '';
       hide($('login')); show($('app'));
       load();
+      ikutiHash();
     } catch (err) {
       U.toast(err.message, 'err');
     } finally {
@@ -182,14 +191,19 @@
     const k = d.karyawan, r = d.ringkas;
     $('nama').textContent = k.nama;
     $('sub').textContent = [k.id, k.jabatan, k.divisi].filter(Boolean).join(' · ');
-    $('avatar').textContent = k.nama.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    if ($('avatar').tagName !== 'IMG') $('avatar').outerHTML = U.avatar(k.nama, 'me-foto').replace('<span class="av', '<span id="avatar" class="av');
+    Shell.user(k.nama, $('avatar').tagName === 'IMG' ? $('avatar').src : null);
+    if (!S.fotoDimuat) {
+      S.fotoDimuat = true;
+      Shell.foto(k, emp).then(src => { if (src) { $('avatar').outerHTML = `<img id="avatar" class="me-foto" src="${src}" alt="">`; Shell.user(k.nama, src); } });
+    }
     $('next').disabled = d.bulan >= d.hari_ini.slice(0, 7);
     $('prev').disabled = !!d.pertama && d.bulan <= d.pertama.slice(0, 7);
 
     // Skor ketepatan
     const pct = r.persenTepat;
     const col = pct === null ? 'var(--line)' : pct >= 90 ? 'var(--accent)' : pct >= 75 ? 'var(--late)' : 'var(--bad)';
-    $('ring').style.background = `conic-gradient(${col} ${(pct || 0) * 3.6}deg, #ebe9e1 0)`;
+    $('ring').style.background = `conic-gradient(${col} ${(pct || 0) * 3.6}deg, var(--line) 0)`;
     $('ringVal').textContent = pct === null ? '–' : pct + '%';
     const dasar = r.tepat + r.terlambat;
     $('scoreTitle').textContent = pct === null ? 'Belum ada data kehadiran'
@@ -325,13 +339,16 @@
   $('riwayat').addEventListener('click', e => { const b = e.target.closest('[data-id]'); b && openDetail(b.dataset.id); });
 
   /* ---------- Ganti PIN ---------- */
-  $('btnPin').addEventListener('click', () => {
+  $('btnPin').addEventListener('click', bukaPin);
+  function bukaPin() {
+    $('userPop').classList.add('hidden');
+    const min = S.pinMin || 4;
     openModal(`
       <h3>Ganti PIN</h3>
       <p class="muted" style="margin:0;font-size:13px">PIN ini dipakai untuk absen dan masuk ke halaman ini.</p>
       <form id="fPin">
         <label class="lbl">PIN lama</label><input name="lama" class="inp pin" type="password" inputmode="numeric" maxlength="6" required>
-        <label class="lbl">PIN baru (4–6 digit)</label><input name="baru" class="inp pin" type="password" inputmode="numeric" maxlength="6" required>
+        <label class="lbl">PIN baru (${min}–6 digit)</label><input name="baru" class="inp pin" type="password" inputmode="numeric" maxlength="6" required>
         <label class="lbl">Ulangi PIN baru</label><input name="ulang" class="inp pin" type="password" inputmode="numeric" maxlength="6" required>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close>Batal</button>
@@ -342,7 +359,7 @@
     f.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, ''); }));
     f.addEventListener('submit', async e => {
       e.preventDefault();
-      if (!/^\d{4,6}$/.test(f.baru.value)) return U.toast('PIN baru harus 4–6 digit angka', 'err');
+      if (!new RegExp(`^\\d{${min},6}$`).test(f.baru.value)) return U.toast(`PIN baru harus ${min}–6 digit angka`, 'err');
       if (f.baru.value !== f.ulang.value) return U.toast('Ulangi PIN baru tidak sama', 'err');
       const btn = f.querySelector('[type=submit]');
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
@@ -355,7 +372,7 @@
         btn.disabled = false; btn.textContent = 'Simpan PIN';
       }
     });
-  });
+  }
 
   /* ---------- Modal ---------- */
   function openModal(html, wide) {
@@ -381,5 +398,13 @@
   });
 
   /* ---------- Init ---------- */
-  if (S.token) { show($('app')); load(); } else showLogin();
+  // Tautan dari halaman absen: #pin = buka Ganti PIN, #laporan = gulir ke laporan kerja
+  function ikutiHash() {
+    if (!S.token) return;
+    if (location.hash === '#pin') { history.replaceState(null, '', 'saya.html'); bukaPin(); }
+    else if (location.hash === '#laporan') setTimeout(() => $('lapCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    document.querySelector('.shell').classList.remove('open');
+  }
+  window.addEventListener('hashchange', ikutiHash);
+  if (S.token) { show($('app')); load(); ikutiHash(); } else showLogin();
 })();

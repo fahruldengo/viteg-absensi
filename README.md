@@ -6,13 +6,12 @@ Frontend statis (GitHub Pages) + Google Apps Script (API GET-only) + Google Shee
 
 | File | Fungsi |
 |---|---|
-| `index.html` + `absen.js` | Halaman utama: absen masuk/pulang karyawan |
-| `admin.html` + `admin.js` | Panel admin: dashboard, data absensi, karyawan, pengaturan |
-| `api.js` | Helper API & format (dipakai kedua halaman) |
-| `export.js` | Download Excel (.xlsx) & PDF untuk Data Absensi & Laporan Kerja |
-| `style.css` | Tampilan |
-| `absen.css` | Tampilan khusus halaman absen (panel kiri bergambar + formulir) |
-| `assets/absen-bg.jpg` | Foto latar panel kiri halaman absen — boleh diganti foto kantor sendiri (nama file sama, potret/tegak) |
+| `index.html` + `absen.js` | Halaman utama: login karyawan (ID + PIN) lalu absen masuk/pulang |
+| `admin.html` + `admin.js` | Panel admin: dashboard, konfirmasi, data absensi, laporan absensi, laporan kerja, karyawan & profil, jadwal shift, pengaturan |
+| `api.js` | Helper API, format, kerangka sidebar halaman karyawan, tema |
+| `icons.js` | Kumpulan ikon (SVG) — dimuat pertama di setiap halaman, juga menerapkan tema terang/gelap |
+| `export.js` | Download Excel (.xlsx) & PDF untuk Data Absensi, Laporan Absensi & Laporan Kerja |
+| `style.css` | Tampilan semua halaman (termasuk tema gelap) |
 | `config.js` | URL API & zona waktu — **jangan ditimpa saat update** |
 | `Code.gs` | Backend Apps Script (tidak di-upload ke GitHub) |
 | `saya.html` + `saya.js` | Halaman Performa Saya (login karyawan) |
@@ -47,6 +46,16 @@ Frontend statis (GitHub Pages) + Google Apps Script (API GET-only) + Google Shee
 - Sesi admin berlaku 6 jam sejak aktivitas terakhir.
 - Menghapus karyawan tidak menghapus riwayat absensinya. Untuk karyawan keluar, cukup set **Nonaktif**.
 
+## Tampilan
+
+- Semua halaman memakai **sidebar kiri** (bisa diciutkan di desktop, menjadi laci di HP) dan topbar.
+- **Halaman absen** (`index.html`): karyawan **login dulu** dengan ID/nama + PIN. Setelah login, absen masuk/pulang tanpa PIN lagi. Tampil jam server, profil + shift, status hari ini, lokasi GPS, foto absen, laporan kerja saat pulang, ringkasan & daftar absensi hari ini. Centang **Perangkat bersama** agar otomatis keluar setelah absen (HP/tablet kantor). Sesi login dipakai bersama dengan Performa Saya.
+- **Panel admin**: lonceng **notifikasi** (absen menunggu konfirmasi & karyawan yang belum absen setelah jam masuk + toleransi; diperbarui tiap menit).
+- **Data Absensi**: kartu ringkasan, filter periode/karyawan/shift/status/lokasi (area kantor, luar area, tanpa lokasi), pencarian, halaman (10/25/50/100 baris), Excel/PDF mengikuti filter.
+- **Laporan Absensi**: pilih bulan & divisi → 6 kartu ringkasan, grafik tren 12 bulan (target 90%), komposisi kehadiran, ketepatan waktu dibanding bulan lalu, ringkasan, rekap per karyawan. **Export** Excel/PDF.
+- **Profil Karyawan** (klik nama di menu Karyawan): data pribadi, pekerjaan & kontak, foto profil, ringkasan absensi per bulan + grafik harian, riwayat absensi, laporan kerja. **Edit Profil** (termasuk upload/hapus foto, disimpan di Drive folder *Foto Absensi/Profil*) & **Ubah PIN**.
+- **Pengaturan**: Umum (toleransi terlambat & pulang awal), Jam Kerja & Shift, Lokasi (geofencing on/off), Absensi & Foto (wajib foto, kualitas foto standar/tinggi, wajib laporan), Keamanan (panjang PIN minimal, password), **Tampilan (tema Terang/Gelap/Otomatis untuk semua halaman)**, Panel Pantau. Tombol **Reset Default** mengisi nilai bawaan (tersimpan setelah Simpan Perubahan).
+
 ## Performa Saya (halaman karyawan)
 
 `saya.html` — karyawan masuk dengan ID + PIN absen, lalu bisa melihat:
@@ -59,7 +68,7 @@ Karyawan hanya bisa melihat data & foto miliknya. Sesi berlaku 6 jam; karyawan y
 ## Panel Pantau (hanya lihat)
 
 - Untuk atasan/supervisor: `pantau.html`, login dengan password khusus.
-- Hanya bisa melihat **Dashboard kehadiran, Data Absensi (+ detail foto), Laporan Kerja**, dan download Excel/PDF.
+- Hanya bisa melihat **Dashboard kehadiran, Konfirmasi (tanpa memutuskan), Data Absensi (+ detail foto), Laporan Absensi, Laporan Kerja**, notifikasi, dan download Excel/PDF.
 - Tidak bisa tambah/edit/hapus absensi, tidak ada menu Karyawan & Pengaturan — dibatasi juga di server.
 - Admin mengaktifkan/mengganti/menonaktifkan di **Pengaturan → Panel Pantau**. Mengganti atau menonaktifkan password langsung mengeluarkan semua sesi Panel Pantau.
 - Password Panel Pantau harus berbeda dari password admin.
@@ -95,13 +104,13 @@ Admin memproses di tab **Konfirmasi** (jumlah tampil di tab & kartu Dashboard): 
 - Disimpan di sheet **Laporan** (satu baris per karyawan per hari).
 - **Pekerjaan lanjutan:** item berstatus **Proses / Kendala** otomatis muncul lagi di laporan berikutnya (dicari dari laporan terakhir, maks. 14 hari ke belakang, termasuk melewati akhir pekan/libur). Karyawan cukup memperbarui status atau menulis progres di teksnya. Item yang sudah **Selesai** berhenti terbawa.
   - Performa Saya: laporan baru langsung terisi pekerjaan lanjutan; bila laporan sudah ada, muncul tombol **Tambahkan**.
-  - Halaman absen: tombol **↻ Muat pekerjaan belum selesai** (butuh PIN).
+  - Halaman absen: tombol **Muat pekerjaan belum selesai**.
   - Setiap item menyimpan tanggal mulai → label **Lanjutan · hari ke-N** (oranye bila ≥ 4 hari) di admin, Panel Pantau, dan Performa Saya; ikut di file Excel (kolom Mulai & Hari ke-) dan PDF (kolom Keterangan).
 
 ## Foto lokasi & GPS
 
 - Foto diambil **langsung dari kamera** (tidak bisa dari galeri), diberi watermark jam server, tanggal, nama, koordinat, akurasi, dan jarak ke kantor.
-- Foto berlaku 3 menit. Ganti nama karyawan = wajib foto ulang.
+- Foto berlaku 3 menit. Resolusi mengikuti Pengaturan → Kualitas foto (standar ±1280 px / tinggi ±1920 px).
 - Foto disimpan di Google Drive folder **Foto Absensi/YYYY-MM** milik akun Apps Script (privat). Admin melihatnya lewat tombol **Foto** di panel admin.
 - Alamat lokasi diisi otomatis (Google Maps reverse geocode).
 - Bila radius > 0, akurasi GPS di atas batas (default 100 m) ditolak.
@@ -115,7 +124,9 @@ Admin memproses di tab **Konfirmasi** (jumlah tampil di tab & kartu Dashboard): 
 
 ## Download Excel & PDF
 
-Tab **Data Absensi** dan **Laporan Kerja** (admin & Panel Pantau) → **Download: Excel (.xlsx) / PDF**, sesuai filter yang sedang ditampilkan.
+Menu **Data Absensi**, **Laporan Absensi** dan **Laporan Kerja** (admin & Panel Pantau) → **Unduh Excel / PDF** atau **Export Laporan**, sesuai filter yang sedang ditampilkan.
+
+- **Laporan Absensi** — Excel: *Rekap per Karyawan*, *Ringkasan*, *Tren 12 Bulan*. PDF (A4 landscape): ringkasan + rekap.
 
 - **Data Absensi** — Excel: sheet *Data Absensi* (detail, link peta & foto) + *Rekap per Karyawan*. PDF (A4 landscape): rekap + detail.
 - **Laporan Kerja** — Excel: sheet *Laporan Kerja* (sel tanggal/nama/catatan digabung per laporan) + *Ringkasan*. PDF (A4 portrait): ringkasan + detail.

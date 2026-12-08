@@ -6,117 +6,148 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0d1250">
+  <meta name="theme-color" content="#0b2563">
   <meta name="robots" content="noindex">
   <title>Performa Saya — Absensi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261208a">
+  <link rel="stylesheet" href="style.css?v=20261208d">
 </head>
 <body>
+  <script src="icons.js?v=20261208d"></script>
 
   <!-- LOGIN -->
   <section id="login" class="login-wrap hidden">
     <form id="loginForm" class="card login-card">
-      <img src="assets/logo.png" class="login-logo" alt="VTEG" height="76" style="height:76px;width:auto">
+      <img src="assets/logo.png" class="login-logo" alt="VTEG" height="64">
       <h1>Performa Saya</h1>
       <p class="muted" style="margin:0">Masuk dengan ID dan PIN absen Anda.</p>
       <div id="loginNotice" class="notice hidden" style="margin:14px 0 0"></div>
       <label class="lbl" for="lId">ID karyawan</label>
-      <input id="lId" class="inp" autocomplete="username" autocapitalize="characters" required>
+      <div class="has-ic"><svg class="i"><use href="#i-user"/></svg><input id="lId" class="inp" autocomplete="username" autocapitalize="characters" required></div>
       <label class="lbl" for="lPin">PIN</label>
-      <input id="lPin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password" required>
+      <div class="has-ic"><svg class="i"><use href="#i-lock"/></svg><input id="lPin" class="inp pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="current-password" required></div>
       <button class="btn btn-primary btn-lg" type="submit" id="btnLogin">Masuk</button>
       <p style="text-align:center;margin:16px 0 0;font-size:13px"><a href="index.html">← Halaman absen</a></p>
     </form>
   </section>
 
   <!-- APP -->
-  <main id="app" class="saya-wrap hidden">
-    <div class="brand-row"><img src="assets/logo.png" alt="VTEG" height="34" style="height:34px;width:auto"><span>Performa Saya</span></div>
-    <header class="saya-head">
-      <div class="saya-id">
-        <div class="avatar" id="avatar">—</div>
-        <div>
-          <div class="eyebrow" id="instansi">Karyawan</div>
-          <h1 id="nama">—</h1>
-          <div class="muted" id="sub">—</div>
+  <div id="app" class="shell hidden">
+    <aside class="side">
+      <div class="side-brand"><img src="assets/logo-mark-white.png" alt="VTEG"><b id="sideOrg">Absensi</b></div>
+      <nav class="side-nav" aria-label="Menu karyawan">
+        <a class="nav-item" href="index.html"><svg class="i"><use href="#i-calcheck"/></svg><span>Absensi</span></a>
+        <a class="nav-item active" href="saya.html" id="navSaya"><svg class="i"><use href="#i-chart"/></svg><span>Performa Saya</span></a>
+        <a class="nav-item" href="#laporan" id="navLap"><svg class="i"><use href="#i-file"/></svg><span>Laporan Kerja</span></a>
+      </nav>
+      <div class="side-foot">Sistem Absensi Online</div>
+    </aside>
+    <div class="side-backdrop" id="sideBackdrop"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="btnMenu" aria-label="Buka/tutup menu"><svg class="i"><use href="#i-menu"/></svg></button>
+        <span class="top-title">Performa Saya</span>
+        <div class="top-right">
+          <div class="anchor">
+            <button class="user-btn" id="btnUser" aria-haspopup="true"><span id="userAv" class="av">—</span><span class="u-name" id="userName">—</span><svg class="i"><use href="#i-down"/></svg></button>
+            <div class="pop hidden" id="userPop">
+              <a href="index.html"><svg class="i"><use href="#i-calcheck"/></svg>Halaman absen</a>
+              <button id="btnPin"><svg class="i"><use href="#i-lock"/></svg>Ganti PIN</button>
+              <button id="btnLogout" class="danger"><svg class="i"><use href="#i-logout"/></svg>Keluar</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="saya-actions">
-        <button class="btn btn-ghost btn-sm" id="btnPin">Ganti PIN</button>
-        <button class="btn btn-ghost btn-sm" id="btnLogout">Keluar</button>
-      </div>
-    </header>
+      </header>
 
-    <section class="card block hidden" id="jadwalCard">
-      <div class="block-head"><h2>Jadwal Shift</h2><span class="muted" id="jadwalInfo">7 hari ke depan</span></div>
-      <div class="jadwal-saya" id="jadwalSaya"></div>
-    </section>
+      <main class="page">
+        <div class="page-head">
+          <span class="ph-ic"><svg class="i"><use href="#i-chart"/></svg></span>
+          <div class="ph-t"><h1>Performa Saya</h1><p id="instansi">Karyawan</p></div>
+          <div class="month-nav" style="margin:0;min-width:260px">
+            <button class="btn btn-ghost btn-sm" id="prev" aria-label="Bulan sebelumnya"><svg class="i"><use href="#i-left"/></svg></button>
+            <b id="bulanLabel">—</b>
+            <button class="btn btn-ghost btn-sm" id="next" aria-label="Bulan berikutnya"><svg class="i"><use href="#i-right"/></svg></button>
+          </div>
+        </div>
 
-    <section class="card block" id="lapCard">
-      <div class="lap-card-head">
-        <h2 style="margin:0;font-size:16px;font-weight:800">Laporan Kerja</h2>
-        <select id="lapTgl" class="inp" aria-label="Tanggal laporan"></select>
-      </div>
-      <div id="lapEdit">
-        <div id="lapCarry" class="lap-carry hidden"></div>
-        <div id="lapEdSaya"></div>
-        <label class="lbl" for="lapCat">Catatan / rencana besok</label>
-        <textarea id="lapCat" class="inp" maxlength="1000" placeholder="Opsional: kendala, kebutuhan, atau rencana besok"></textarea>
-        <div class="lap-save"><small id="lapStatus">—</small><button type="button" class="btn btn-primary" id="lapSimpan">Simpan Laporan</button></div>
-      </div>
-    </section>
+        <div class="me-card" style="margin:0 0 16px">
+          <span class="av me-foto" id="avatar">—</span>
+          <div style="min-width:0"><h2 id="nama">—</h2><p id="sub" style="margin:2px 0 0">—</p></div>
+        </div>
 
-    <div class="month-nav">
-      <button class="btn btn-ghost btn-sm" id="prev" aria-label="Bulan sebelumnya">‹</button>
-      <b id="bulanLabel">—</b>
-      <button class="btn btn-ghost btn-sm" id="next" aria-label="Bulan berikutnya">›</button>
+        <div id="content">
+          <div class="stats saya-stats" id="stats"></div>
+
+          <div class="grid-2" style="align-items:start">
+            <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+              <section class="panel score" style="margin:0">
+                <div class="ring" id="ring"><span id="ringVal">–</span></div>
+                <div>
+                  <div class="eyebrow">Ketepatan waktu</div>
+                  <div class="score-title" id="scoreTitle">—</div>
+                  <div class="muted" id="scoreSub">—</div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head"><h2><svg class="i"><use href="#i-cal"/></svg>Kalender</h2><span class="muted" id="kalInfo"></span></div>
+                <div class="cal-head"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
+                <div class="cal" id="cal"></div>
+                <div class="legend">
+                  <span><i class="lg-ok"></i>Tepat waktu</span><span><i class="lg-late"></i>Terlambat</span>
+                  <span><i class="lg-info"></i>Izin/Cuti/Dinas</span><span><i class="lg-warn"></i>Sakit</span><span><i class="lg-bad"></i>Alpa</span>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head"><h2><svg class="i"><use href="#i-chart"/></svg>Tren 6 Bulan</h2></div>
+                <div class="trend" id="trend"></div>
+                <div class="legend">
+                  <span><i class="lg-ok"></i>Tepat waktu</span><span><i class="lg-late"></i>Terlambat</span><span><i class="lg-none"></i>Tidak hadir</span>
+                </div>
+              </section>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+              <section class="panel hidden" id="jadwalCard">
+                <div class="panel-head"><h2><svg class="i"><use href="#i-calclock"/></svg>Jadwal Shift</h2><span class="muted" id="jadwalInfo">7 hari ke depan</span></div>
+                <div class="jadwal-saya" id="jadwalSaya"></div>
+              </section>
+
+              <section class="panel" id="lapCard">
+                <a id="laporan"></a>
+                <div class="lap-card-head">
+                  <h2 style="margin:0;font-size:16.5px;font-weight:800;display:flex;gap:10px;align-items:center"><svg class="i" style="width:22px;height:22px;color:var(--primary)"><use href="#i-file"/></svg>Laporan Kerja</h2>
+                  <select id="lapTgl" class="inp" aria-label="Tanggal laporan"></select>
+                </div>
+                <div id="lapEdit">
+                  <div id="lapCarry" class="lap-carry hidden"></div>
+                  <div id="lapEdSaya"></div>
+                  <label class="lbl" for="lapCat">Catatan / rencana besok</label>
+                  <textarea id="lapCat" class="inp" maxlength="1000" placeholder="Opsional: kendala, kebutuhan, atau rencana besok"></textarea>
+                  <div class="lap-save"><small id="lapStatus">—</small><button type="button" class="btn btn-primary" id="lapSimpan">Simpan Laporan</button></div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head"><h2><svg class="i"><use href="#i-list"/></svg>Riwayat</h2><span class="muted" id="riwInfo"></span></div>
+                <div id="riwayat" class="riwayat"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
-
-    <div id="content">
-      <section class="score card">
-        <div class="ring" id="ring"><span id="ringVal">–</span></div>
-        <div>
-          <div class="eyebrow">Ketepatan waktu</div>
-          <div class="score-title" id="scoreTitle">—</div>
-          <div class="muted" id="scoreSub">—</div>
-        </div>
-      </section>
-
-      <div class="stats saya-stats" id="stats"></div>
-
-      <section class="card block">
-        <div class="block-head"><h2>Kalender</h2><span class="muted" id="kalInfo"></span></div>
-        <div class="cal-head"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
-        <div class="cal" id="cal"></div>
-        <div class="legend">
-          <span><i class="lg-ok"></i>Tepat waktu</span><span><i class="lg-late"></i>Terlambat</span>
-          <span><i class="lg-info"></i>Izin/Cuti/Dinas</span><span><i class="lg-warn"></i>Sakit</span><span><i class="lg-bad"></i>Alpa</span>
-        </div>
-      </section>
-
-      <section class="card block">
-        <div class="block-head"><h2>Tren 6 Bulan</h2></div>
-        <div class="trend" id="trend"></div>
-        <div class="legend">
-          <span><i class="lg-ok"></i>Tepat waktu</span><span><i class="lg-late"></i>Terlambat</span><span><i class="lg-none"></i>Tidak hadir</span>
-        </div>
-      </section>
-
-      <section class="block">
-        <div class="block-head" style="padding:0 4px"><h2>Riwayat</h2><span class="muted" id="riwInfo"></span></div>
-        <div id="riwayat" class="riwayat"></div>
-      </section>
-    </div>
-  </main>
+  </div>
 
   <div id="modalWrap" class="overlay hidden"><div class="modal" id="modal"></div></div>
   <div id="toast" class="toast"></div>
 
-  <script src="config.js?v=20261208a"></script>
-  <script src="api.js?v=20261208a"></script>
-  <script src="saya.js?v=20261208a"></script>
+  <script src="config.js?v=20261208d"></script>
+  <script src="api.js?v=20261208d"></script>
+  <script src="saya.js?v=20261208d"></script>
 </body>
 </html>

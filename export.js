@@ -460,5 +460,73 @@ const Export = (() => {
     simpan(doc.output('blob'), nama + '.pdf');
   }
 
-  return { absensi, laporan };
+  /* ================= LAPORAN ABSENSI (rekap bulanan) ================= */
+  async function rekap(d, meta, format) {
+    const c = d.ringkas;
+    const pct = n => c.total ? (Math.round(n / c.total * 1000) / 10) + '%' : '—';
+    const tk = v => v === null || v === undefined ? '—' : v + '%';
+    const ringkas = [
+      ['Hadir (tepat waktu)', c.tepat, pct(c.tepat)], ['Terlambat', c.terlambat, pct(c.terlambat)], ['Dinas Luar', c.dinas, pct(c.dinas)],
+      ['Izin', c.izin, pct(c.izin)], ['Sakit', c.sakit, pct(c.sakit)], ['Cuti', c.cuti, pct(c.cuti)], ['Alpa', c.alpa, pct(c.alpa)],
+      ['Total', c.total, c.total ? '100%' : '—']
+    ];
+    const info = `${d.totalKaryawan} karyawan · ${d.hariKerja} hari kerja · tingkat kehadiran ${tk(c.tingkat)} · ketepatan waktu ${tk(c.ketepatan)}`;
+    const nama = `laporan_absensi_${d.bulan}${d.divisi ? '_' + d.divisi.replace(/[^\w-]+/g, '_') : ''}`;
+    const judul = 'Laporan Absensi Bulanan';
+
+    if (format === 'xlsx') {
+      const ExcelJS = await libExcel();
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Absensi VTEG'; wb.created = new Date();
+      const cols = [
+        { key: 'no', h: 'No', w: 11, align: 'center' }, { key: 'id', h: 'ID', w: 9 }, { key: 'nama', h: 'Nama', w: 26, bold: true },
+        { key: 'divisi', h: 'Divisi', w: 16 }, { key: 'hadir', h: 'Hadir', w: 8, align: 'center' }, { key: 'tepat', h: 'Tepat Waktu', w: 10, align: 'center' },
+        { key: 'terlambat', h: 'Terlambat', w: 10, align: 'center' }, { key: 'dinas', h: 'Dinas Luar', w: 9, align: 'center' },
+        { key: 'izin', h: 'Izin', w: 7, align: 'center' }, { key: 'sakit', h: 'Sakit', w: 7, align: 'center' }, { key: 'cuti', h: 'Cuti', w: 7, align: 'center' },
+        { key: 'alpa', h: 'Alpa', w: 7, align: 'center' }, { key: 'total', h: 'Total Catatan', w: 10, align: 'center' },
+        { key: 'tingkat', h: 'Tingkat Kehadiran', w: 12, align: 'center' }, { key: 'ketepatan', h: 'Ketepatan Waktu', w: 12, align: 'center' }
+      ];
+      const ws = await sheetBaru(wb, 'Rekap per Karyawan', meta, judul, cols);
+      tabelExcel(ws, 6, cols, d.rekap.map((x, i) => ({ no: i + 1, id: x.id, nama: x.nama, divisi: x.divisi, hadir: x.hadir, tepat: x.tepat,
+        terlambat: x.terlambat, dinas: x.dinas, izin: x.izin, sakit: x.sakit, cuti: x.cuti, alpa: x.alpa, total: x.total,
+        tingkat: tk(x.tingkat), ketepatan: tk(x.ketepatan) })));
+      const rc = [{ key: 'k', h: 'Kategori', w: 24, bold: true }, { key: 'n', h: 'Jumlah (hari)', w: 14, align: 'center' }, { key: 'p', h: 'Persentase', w: 12, align: 'center' }];
+      const ws2 = await sheetBaru(wb, 'Ringkasan', meta, 'Ringkasan Absensi', rc, 'portrait');
+      ws2.getColumn(1).width = 24;
+      tabelExcel(ws2, 6, rc, ringkas.map(([k, n, p]) => ({ k, n, p })));
+      const r = 6 + ringkas.length + 2;
+      ws2.getCell(r, 1).value = info; ws2.getCell(r, 1).font = { name: 'Calibri', size: 10, italic: true };
+      const rt = [{ key: 'b', h: 'Bulan', w: 24 }, { key: 'n', h: 'Catatan', w: 14, align: 'center' }, { key: 't', h: 'Tingkat Kehadiran', w: 16, align: 'center' }];
+      const ws3 = await sheetBaru(wb, 'Tren 12 Bulan', meta, 'Tren Kehadiran 12 Bulan', rt, 'portrait');
+      ws3.getColumn(1).width = 24;
+      tabelExcel(ws3, 6, rt, d.tren.map(t => ({ b: bulanTeks(t.bulan), n: t.total, t: tk(t.tingkat) })));
+      return unduhExcel(wb, nama + '.xlsx');
+    }
+
+    const doc = await docBaru('landscape');
+    const lg = await logo();
+    let y = await kopPdf(doc, meta, judul);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(74, 80, 92);
+    doc.text(info, 12, y); y += 5;
+    y = subjudul(doc, y, 'Ringkasan Absensi');
+    y = at(doc, {
+      startY: y, tableWidth: 120, head: [['Kategori', 'Jumlah (hari)', 'Persentase']], body: ringkas,
+      columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' } },
+      didDrawPage: () => kopPdfSync(doc, meta, judul, lg)
+    });
+    y = subjudul(doc, y + 8, 'Rekap per Karyawan');
+    at(doc, {
+      startY: y,
+      head: [['No', 'ID', 'Nama', 'Divisi', 'Hadir', 'Tepat', 'Terlambat', 'Dinas', 'Izin', 'Sakit', 'Cuti', 'Alpa', 'Total', 'Kehadiran', 'Ketepatan']],
+      body: d.rekap.map((x, i) => [i + 1, x.id, x.nama, x.divisi || '—', x.hadir, x.tepat, x.terlambat, x.dinas, x.izin, x.sakit, x.cuti, x.alpa, x.total, tk(x.tingkat), tk(x.ketepatan)]),
+      columnStyles: Object.assign({ 0: { halign: 'center', cellWidth: 9 }, 2: { fontStyle: 'bold' } },
+        ...[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(i => ({ [i]: { halign: 'center' } }))),
+      didDrawPage: () => kopPdfSync(doc, meta, judul, lg)
+    });
+    footerPdf(doc, meta);
+    simpan(doc.output('blob'), nama + '.pdf');
+  }
+  const bulanTeks = b => { const [y, m] = b.split('-').map(Number); return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1))); };
+
+  return { absensi, laporan, rekap };
 })();
